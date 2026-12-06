@@ -23,12 +23,17 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Enable automerge for patch and minor updates
+      - name: Enable automerge for Bun patch and minor updates and GitHub Actions patches
         if: >-
-          steps.metadata.outputs.package-ecosystem == 'bun' &&
           (
-            steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-            steps.metadata.outputs.update-type == 'version-update:semver-minor'
+            steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
+            steps.metadata.outputs.package-ecosystem == 'github_actions'
+          ) || (
+            steps.metadata.outputs.package-ecosystem == 'bun' &&
+            (
+              steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+              steps.metadata.outputs.update-type == 'version-update:semver-minor'
+            )
           )
         run: gh pr merge --auto --squash "$PR_URL"
         env:
