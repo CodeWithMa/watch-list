@@ -23,7 +23,9 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Enable automerge for Bun patch and minor updates and GitHub Actions patches
+      # Electron majors are safe to automerge only because ci.yml's `electron` job
+      # packages and launches the app. That job must stay a required status check.
+      - name: Enable automerge for Bun patch and minor updates, Electron majors and GitHub Actions patches
         if: >-
           (
             steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
@@ -34,6 +36,10 @@ jobs:
               steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
               steps.metadata.outputs.update-type == 'version-update:semver-minor'
             )
+          ) || (
+            steps.metadata.outputs.package-ecosystem == 'bun' &&
+            steps.metadata.outputs.update-type == 'version-update:semver-major' &&
+            steps.metadata.outputs.dependency-names == 'electron'
           )
         run: gh pr merge --auto --squash "$PR_URL"
         env:
