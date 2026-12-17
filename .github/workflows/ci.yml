@@ -58,8 +58,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
 
-  # Packages and launches the desktop app so Electron upgrades are verified
-  # before merge (dependabot-automerge.yml relies on this for Electron majors).
   electron:
     runs-on: ubuntu-latest
     steps:

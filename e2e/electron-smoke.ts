@@ -1,6 +1,3 @@
-// Smoke test for the packaged desktop app: launches the electron-builder `--dir` output
-// and checks that the main window loads the bundled Angular app.
-// Usage: bun run electron:smoke [path/to/packaged/executable]
 import { _electron as electron } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -12,8 +9,6 @@ if (!existsSync(executablePath)) {
 
 const app = await electron.launch({
   executablePath,
-  // CI runners do not allow Chromium's setuid/user-namespace sandbox.
-  args: ['--no-sandbox'],
   timeout: 60_000,
 });
 
