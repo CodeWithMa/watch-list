@@ -17,6 +17,7 @@
     "electron": "electron .",
     "electron:dev": "tsc -p electron/tsconfig.json && concurrently -k \"bun start:electron\" \"wait-on http://localhost:4200 && electron ./dist-electron/main.js\"",
     "electron:build": "bun run build:electron && tsc -p electron/tsconfig.json && electron-builder",
+    "electron:smoke": "bun e2e/electron-smoke.ts",
     "lint": "ng lint"
   },
   "prettier": {

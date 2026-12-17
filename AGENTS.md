@@ -15,3 +15,4 @@ The main function is to show me what tv series or movie I should watch next.
 - Run a single test by name (regex): `bun run test -- --filter="toPositiveNumber" --no-watch`
 - To get test code coverage run: `bun run test -- --coverage --no-watch`
 - Browser test (one journey against the production build, slow): `bun run e2e`. On NixOS point it at a system browser: `E2E_CHROMIUM_PATH=$(which chromium) bun run e2e`. Keep it to this single journey; cover everything else with Vitest specs.
+- Desktop smoke test (launches the packaged Linux app): `bun run build:electron && bunx tsc -p electron/tsconfig.json && bunx electron-builder --linux dir --publish never && xvfb-run -a bun run electron:smoke`.
