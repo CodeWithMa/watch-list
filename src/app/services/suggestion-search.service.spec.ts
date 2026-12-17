@@ -358,8 +358,7 @@ describe('SuggestionSearchService', () => {
   it('returns null for unknown source', () => {
     const service = TestBed.inject(SuggestionSearchService);
     let r: unknown;
-    // @ts-expect-error testing unknown source
-    service.getDetails({ source: 'unknown', id: 1 }).subscribe((v) => (r = v));
+    service.getDetails({ source: 'unknown' as SuggestionSource, id: 1 }).subscribe((v) => (r = v));
     expect(r).toBeNull();
   });
 

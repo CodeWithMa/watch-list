@@ -28,7 +28,6 @@ export function getEpisodeAirDate(season: SeasonInfo, episode: number) {
     return null;
   }
 
-  // Calendar-day arithmetic keeps local midnight across daylight-saving changes.
   date.setDate(date.getDate() + (Math.max(0, episode - 1) + count) * 7);
   return Number.isFinite(date.getTime()) ? date : null;
 }

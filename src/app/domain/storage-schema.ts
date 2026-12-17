@@ -77,7 +77,7 @@ const DeletedItemHistorySchema = z.object({
   deletedAt: DateSchema,
 });
 
-// Keep all own keys: z.record discards __proto__ before recovery can count it.
+// external: z.record discards __proto__ before recovery can count it.
 const UntrustedRecordsSchema = z.custom<Record<string, unknown>>(isRecord);
 const StorageEnvelopeSchema = z.object({
   schemaVersion: z.number().int().nonnegative(),
