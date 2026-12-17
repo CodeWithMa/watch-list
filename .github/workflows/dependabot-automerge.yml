@@ -23,8 +23,6 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Electron majors are safe to automerge only because ci.yml's `electron` job
-      # packages and launches the app. That job must stay a required status check.
       - name: Enable automerge for Bun patch and minor updates, Electron majors and GitHub Actions patches
         if: >-
           (
