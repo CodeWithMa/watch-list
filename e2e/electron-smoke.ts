@@ -20,10 +20,6 @@ const app = await electron.launch({
 try {
   const problems: string[] = [];
   const mainWindow = await app.firstWindow();
-  mainWindow.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
-  mainWindow.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console error: ${message.text()}`);
-  });
 
   await mainWindow
     .getByRole('heading', { name: 'What should I watch now?' })
@@ -33,6 +29,10 @@ try {
   const url = mainWindow.url();
   const hasPreloadApi = await mainWindow.evaluate(() => 'electronAPI' in globalThis);
 
+  for (const error of await mainWindow.pageErrors()) problems.push(`page error: ${error.message}`);
+  for (const message of await mainWindow.consoleMessages()) {
+    if (message.type() === 'error') problems.push(`console error: ${message.text()}`);
+  }
   if (!isPackaged) problems.push('app.isPackaged is false');
   if (!url.startsWith('file:')) problems.push(`window loaded ${url} instead of a file: URL`);
   if (!hasPreloadApi) problems.push('preload did not expose window.electronAPI');
