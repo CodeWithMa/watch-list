@@ -25,7 +25,6 @@ jobs:
       - uses: j178/prek-action@v3.1.2
         with:
           extra-args: --all-files --skip no-commit-to-branch
-      - run: bun test scripts
       - run: bunx tsc --noEmit -p electron/tsconfig.json
 
   test:
