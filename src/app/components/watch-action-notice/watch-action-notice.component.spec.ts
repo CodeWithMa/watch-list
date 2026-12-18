@@ -154,6 +154,26 @@ describe('Watch action acknowledgment and undo', () => {
     }
   });
 
+  it('moves focus to the main content when Dismiss is pressed from the keyboard', async () => {
+    const main = document.body.appendChild(document.createElement('main'));
+    main.id = 'main-content';
+    main.tabIndex = -1;
+    try {
+      const { homeButton, settled, notice, noticeRoot } = await setup();
+      homeButton('Pause')!.click();
+      await settled('Severance paused');
+      const dismiss = noticeRoot.querySelector<HTMLButtonElement>(
+        'button[aria-label="Dismiss message"]',
+      )!;
+      dismiss.focus();
+      dismiss.click();
+      await notice.whenStable();
+      expect(document.activeElement).toBe(main);
+    } finally {
+      main.remove();
+    }
+  });
+
   describe('expiry', () => {
     async function shown() {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
