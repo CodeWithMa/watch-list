@@ -15,7 +15,7 @@ import { WatchActionNoticeService } from './watch-action-notice.service';
   template: `
     @if (notices.notice(); as notice) {
       <div
-        class="relative overflow-hidden pointer-events-auto flex w-full max-w-xl items-center gap-2 rounded-lg pl-4 pr-1 py-1 shadow-lg bg-light-font text-light-bg-secondary dark:bg-dark-font dark:text-dark-bg-primary"
+        class="relative overflow-hidden pointer-events-auto flex w-full max-w-xl items-center gap-2 rounded-lg pl-4 pr-1 py-1 shadow-lg bg-light-font text-light-bg-secondary dark:bg-dark-bg-secondary dark:text-dark-font dark:border dark:border-dark-border"
       >
         <p class="m-0 flex-1 min-w-0 py-1.5 text-sm line-clamp-2">{{ notice.message }}</p>
         @if (notice.change) {
