@@ -50,8 +50,8 @@ function sameState(left: WatchState, right: WatchState) {
   return keyOrderInsensitiveJson(left) === keyOrderInsensitiveJson(right);
 }
 
-export function revertWatchChange(item: Item, { before, after }: WatchChange) {
-  if (!sameState(captureWatchState(item), after)) return false;
+export function revertWatchChange(item: Item, { type, before, after }: WatchChange) {
+  if (item.type !== type || !sameState(captureWatchState(item), after)) return false;
   const { availabilityDeferral, ...state } = structuredClone(before);
   Object.assign(item, state);
   if (availabilityDeferral) item.availabilityDeferral = availabilityDeferral;
