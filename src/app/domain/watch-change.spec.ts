@@ -115,4 +115,13 @@ describe('revertWatchChange', () => {
     expect(revertWatchChange(item, change)).toBe(false);
     expect(item.status).toBe('dropped');
   });
+
+  it('refuses to restore a cleared deferral after the type changed', () => {
+    const until = new Date('2026-01-03T10:00:00').toISOString();
+    const item = series({ availabilityDeferral: { season: 1, episode: 2, until } });
+    const change = recordWatchChange(item, (current) => delete current.availabilityDeferral);
+    item.type = 'ova';
+    expect(revertWatchChange(item, change)).toBe(false);
+    expect(item.availabilityDeferral).toBeUndefined();
+  });
 });
