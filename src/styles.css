@@ -131,6 +131,18 @@
     @apply w-full px-2.5 py-1.5 border border-light-border dark:border-dark-border rounded-md text-base box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
   }
 
+  .settings-heading {
+    @apply mt-8 mb-3 text-base font-medium text-light-font dark:text-dark-font;
+  }
+
+  .settings-card {
+    @apply rounded-lg border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary divide-y divide-light-border dark:divide-dark-border-light;
+  }
+
+  .settings-row {
+    @apply flex items-center justify-between gap-6 px-4 py-3;
+  }
+
   .search-input-group {
     --search-control-size: 2.5rem;
     @apply flex items-stretch;
