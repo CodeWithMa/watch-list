@@ -42,7 +42,7 @@ export interface ItemFormAutofillPatch {
   selector: 'app-item-form',
   imports: [CommonModule, FormsModule, SeasonEditorComponent, PosterPickerComponent],
   template: `
-    <form (ngSubmit)="submit()" #itemForm="ngForm" class="card p-5 max-w-3xl">
+    <form (ngSubmit)="submit()" #itemForm="ngForm" class="card p-5">
       <fieldset [disabled]="busy()" class="border-0 p-0 m-0 min-w-0">
         <div class="mb-4">
           <label

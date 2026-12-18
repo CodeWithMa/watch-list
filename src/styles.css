@@ -120,7 +120,7 @@
 
 @layer components {
   .page-container {
-    @apply max-w-[1100px] mx-auto px-10 py-8;
+    @apply max-w-[1200px] mx-auto p-8;
   }
 
   .form-control {

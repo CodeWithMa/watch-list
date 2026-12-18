@@ -35,7 +35,7 @@ const TITLE_LANGUAGE_LABELS: Record<TitleLanguage, string> = {
     DiscussionSettingsComponent,
   ],
   template: `
-    <div class="max-w-3xl mx-auto">
+    <div>
       <h1 class="text-xl font-semibold mb-2 text-light-font dark:text-dark-font">Settings</h1>
 
       <h2 class="settings-heading">TMDB</h2>
