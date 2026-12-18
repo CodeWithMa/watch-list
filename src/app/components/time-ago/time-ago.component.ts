@@ -26,13 +26,13 @@ export class TimeAgoComponent {
     const diffDays = Math.floor(diffHours / 24);
     const diffWeeks = Math.floor(diffDays / 7);
     const diffMonths = Math.floor(diffDays / 30);
-    const diffYears = Math.floor(diffDays / 365);
+    const diffYears = Math.max(1, Math.floor(diffDays / 365));
 
     if (diffSeconds < 60) return 'just now';
     if (diffMinutes < 60) return ago(diffMinutes, 'minute');
     if (diffHours < 24) return ago(diffHours, 'hour');
     if (diffDays < 7) return ago(diffDays, 'day');
-    if (diffWeeks < 4) return ago(diffWeeks, 'week');
+    if (diffDays < 30) return ago(diffWeeks, 'week');
     if (diffMonths < 12) return ago(diffMonths, 'month');
     return ago(diffYears, 'year');
   });

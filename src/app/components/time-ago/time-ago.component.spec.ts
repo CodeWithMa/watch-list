@@ -61,6 +61,21 @@ describe('TimeAgoComponent', () => {
     expect(fixture.componentInstance.timeAgo()).toBe('1 month ago');
   });
 
+  it.each([
+    ['2026-04-17T12:00:00.000Z', '4 weeks ago'],
+    ['2026-04-16T12:00:00.000Z', '4 weeks ago'],
+    ['2026-04-15T12:00:00.000Z', '1 month ago'],
+  ])('shows weeks until a full month has passed (%s)', (date, expected) => {
+    expect(create(date).componentInstance.timeAgo()).toBe(expected);
+  });
+
+  it.each([
+    ['2025-05-20T12:00:00.000Z', '1 year ago'],
+    ['2025-05-16T12:00:00.000Z', '1 year ago'],
+  ])('shows one year once twelve months have passed (%s)', (date, expected) => {
+    expect(create(date).componentInstance.timeAgo()).toBe(expected);
+  });
+
   it('returns years ago', () => {
     let fixture = create('2024-05-15T12:00:00.000Z');
     expect(fixture.componentInstance.timeAgo()).toBe('2 years ago');
