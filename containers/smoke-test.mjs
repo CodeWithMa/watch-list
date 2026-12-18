@@ -9,16 +9,19 @@ async function get(path) {
   return response;
 }
 
-// A detached Compose start can return before nginx is accepting connections.
-for (let attempt = 0; ; attempt++) {
-  try {
-    await get('/');
-    break;
-  } catch (error) {
-    if (attempt === 29) throw error;
-    await setTimeout(1000);
+async function waitForServer() {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await get('/');
+      return;
+    } catch (error) {
+      if (attempt === 29) throw error;
+      await setTimeout(1000);
+    }
   }
 }
+
+await waitForServer();
 
 const response = await get('/');
 assert.ok(response.headers.get('content-type')?.includes('text/html'));

@@ -329,8 +329,6 @@ describe('PosterPickerComponent', () => {
     ) as HTMLButtonElement | undefined;
     expect(button?.tagName).toBe('BUTTON');
     expect(button?.getAttribute('type')).toBe('button');
-    // The file input must not be nested in a label: label activation plus an
-    // explicit .click() would open the picker twice.
     expect(fixture.nativeElement.querySelector('label input[type="file"]')).toBeNull();
 
     const input = fixture.nativeElement.querySelector(

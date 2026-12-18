@@ -328,7 +328,7 @@ describe('App storage warning', () => {
   const unsupportedRecoveryValues = [
     ['Map', () => new Map([['edition', 'extended']])],
     ['Set', () => new Set(['special'])],
-    // fake-indexeddb needs Node's cloneable Blob rather than jsdom's Blob.
+    // external: fake-indexeddb needs Node's cloneable Blob rather than jsdom's Blob.
     [
       'Blob',
       async () => {

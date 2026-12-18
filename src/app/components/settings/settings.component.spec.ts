@@ -39,7 +39,6 @@ describe('SettingsComponent', () => {
     origHash = environment.commitHash;
     origVersion = environment.appVersion;
     origBuildDate = environment.buildDate;
-    // jsdom does not implement window.focus; stub it (restored in afterEach).
     vi.spyOn(window, 'focus').mockReturnValue(undefined);
   });
 
@@ -387,8 +386,6 @@ describe('SettingsComponent', () => {
     ) as HTMLButtonElement | undefined;
     expect(button?.tagName).toBe('BUTTON');
     expect(button?.getAttribute('type')).toBe('button');
-    // The file input must not be nested in a label: label activation plus an
-    // explicit .click() would open the picker twice.
     expect(
       fixture.nativeElement.querySelector('label input[type="file"][accept=".json"]'),
     ).toBeNull();

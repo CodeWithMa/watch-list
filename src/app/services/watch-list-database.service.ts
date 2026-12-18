@@ -46,7 +46,7 @@ export class WatchListDatabase {
         clearTimeout(timeout);
         reject(error);
       };
-      // A retry can queue behind a blocked request without receiving its own blocked event.
+      // external: A retry can queue behind a blocked request without receiving its own blocked event.
       const timeout = setTimeout(
         () =>
           fail(

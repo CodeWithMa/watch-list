@@ -14,7 +14,7 @@ export function injectPosterUrl(posterId: () => string | undefined) {
     void untracked(() => images.getUrl(id))
       .catch(() => null)
       .then((value) => {
-        // Identity/version may change before Angular reruns and cleans up this effect.
+        // external: Identity/version may change before Angular reruns and cleans up this effect.
         if (current && id === posterId() && version === images.version()) url.set(value);
       });
   });

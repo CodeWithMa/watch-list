@@ -59,7 +59,7 @@ describe('ImageStorageService', () => {
     URL.createObjectURL = vi.fn<typeof URL.createObjectURL>(() => 'blob:mock-url');
     URL.revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>();
 
-    // fake-indexeddb clones jsdom Blobs into empty objects, which jsdom's FileReader rejects.
+    // external: fake-indexeddb clones jsdom Blobs into empty objects, which jsdom's FileReader rejects.
     class ClonedBlobFileReader {
       result: string | null = null;
       error = null;

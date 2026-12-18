@@ -1,4 +1,4 @@
-exclude = { glob = ["dist/**", "dist-electron/**", "release/**", "node_modules/**", ".angular/**", "tsconfig*.json"] }
+exclude = { glob = ["dist/**", "dist-electron/**", "release/**", "node_modules/**", ".angular/**"] }
 
 [[repos]]
 repo = "builtin"
@@ -22,9 +22,25 @@ hooks = [
     name = "ESLint",
     language = "system",
     entry = "bun run lint",
-    files = "\\.(ts|html)$",
+    files = "\\.(ts|js|mjs|html)$",
     types_or = ["file"],
     pass_filenames = false,
+    stages = ["pre-commit"],
+  },
+  {
+    id = "no-untagged-hash-comments",
+    name = "Comment lines: delete, or tag `# external: ` if a dependency or platform forces it",
+    language = "pygrep",
+    entry = '^\s*#(?!!| external: )',
+    files = '(\.(ya?ml|toml|sh|conf)|(^|/)(Containerfile|\.gitignore|\.editorconfig|\.containerignore))$',
+    stages = ["pre-commit"],
+  },
+  {
+    id = "no-untagged-css-comments",
+    name = "CSS comment lines: delete, or tag `/* external: ` if a dependency or platform forces it",
+    language = "pygrep",
+    entry = '^\s*/\*(?! external: )',
+    files = '\.css$',
     stages = ["pre-commit"],
   },
   {

@@ -2,8 +2,6 @@ import { defineConfig, devices } from '@playwright/test';
 
 const externalBaseUrl = process.env['E2E_BASE_URL'];
 const localPort = 4300;
-// Playwright's downloaded Chromium cannot start on every OS (NixOS, for one).
-// Set E2E_CHROMIUM_PATH to use a system browser instead.
 const executablePath = process.env['E2E_CHROMIUM_PATH'];
 
 export default defineConfig({
