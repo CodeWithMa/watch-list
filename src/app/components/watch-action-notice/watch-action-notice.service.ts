@@ -85,6 +85,7 @@ export class WatchActionNoticeService {
 
   dismiss() {
     clearTimeout(this.timer);
+    this.holds.clear();
     this.notice.set(null);
   }
 
