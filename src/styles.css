@@ -35,7 +35,7 @@
   --color-accent-secondary-hover: #404040;
 
   --color-light-hover: #f0f0f0;
-  --color-dark-hover: #171717;
+  --color-dark-hover: #1a1a1a;
 
   --color-status-not-started-bg-light: #fef9c3;
   --color-status-not-started-text-light: #854d0e;
@@ -124,11 +124,11 @@
   }
 
   .form-control {
-    @apply w-full px-3 py-2 border border-light-border dark:border-dark-border rounded-md text-sm box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
+    @apply w-full px-3 py-2 border border-light-border dark:border-dark-border rounded-md text-base box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
   }
 
   .form-control-sm {
-    @apply w-full px-2.5 py-1.5 border border-light-border dark:border-dark-border rounded-md text-sm box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
+    @apply w-full px-2.5 py-1.5 border border-light-border dark:border-dark-border rounded-md text-base box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
   }
 
   .search-input-group {
