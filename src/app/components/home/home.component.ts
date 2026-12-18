@@ -13,6 +13,7 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
 import { deferralReturnDate } from '../../domain/availability-deferral';
 import { DiscussionSettingsService } from '../../services/discussion-settings.service';
 import { DiscussionLinkComponent } from '../discussion-link/discussion-link.component';
+import { WatchActionNoticeService } from '../watch-action-notice/watch-action-notice.service';
 
 @Component({
   selector: 'app-home',
@@ -321,6 +322,7 @@ export class HomeComponent {
     );
   });
   readonly actions = new MutationFeedback(watchActionFailure);
+  private readonly notices = inject(WatchActionNoticeService);
 
   nextSeries = this.roundRobinService.nextSeries;
   nextMovie = this.roundRobinService.nextMovie;
@@ -353,7 +355,8 @@ export class HomeComponent {
     const item = this.deferringItem();
     const hours = this.durationHours();
     if (!item || !deferralReturnDate(hours)) return;
-    const result = await this.actions.run(
+    const result = await this.notices.run(
+      this.actions,
       () =>
         this.watchListService.deferEpisode(
           item.id,
@@ -385,23 +388,29 @@ export class HomeComponent {
   ) {
     const item = getter();
     if (!item) return;
-    return this.actions.run(() => {
-      if (action === 'watched') return this.watchListService.markWatched(item.id);
-      if (action === 'completed') return this.watchListService.markCompleted(item.id);
-      if (action === 'dropped') return this.watchListService.markDropped(item.id);
-      return this.watchListService.markPaused(item.id);
-    }, 'Could not save the watch action.');
+    return this.notices.run(
+      this.actions,
+      () => {
+        if (action === 'watched') return this.watchListService.markWatched(item.id);
+        if (action === 'completed') return this.watchListService.markCompleted(item.id);
+        if (action === 'dropped') return this.watchListService.markDropped(item.id);
+        return this.watchListService.markPaused(item.id);
+      },
+      'Could not save the watch action.',
+    );
   }
 
   startBacklogItem(itemId: string) {
-    return this.actions.run(
+    return this.notices.run(
+      this.actions,
       () => this.watchListService.markStarted(itemId),
       'Could not start the item.',
     );
   }
 
   dropBacklogItem(itemId: string) {
-    return this.actions.run(
+    return this.notices.run(
+      this.actions,
       () => this.watchListService.markDropped(itemId),
       'Could not drop the item.',
     );

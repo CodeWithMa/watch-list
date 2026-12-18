@@ -34,7 +34,7 @@ test('add a series, watch an episode, and delete the series', async ({ page }) =
 
   await nav.getByRole('link', { name: 'History' }).click();
   await expect(page.getByRole('heading', { name: 'Watch History' })).toBeVisible();
-  await expect(page.getByText('S1E1')).toBeVisible();
+  await expect(page.getByRole('main').getByText('S1E1')).toBeVisible();
   await page.getByRole('link', { name: title }).click();
 
   await page.getByRole('link', { name: 'Edit' }).click();

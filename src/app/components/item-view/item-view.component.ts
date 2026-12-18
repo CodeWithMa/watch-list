@@ -20,6 +20,7 @@ import {
   getCurrentSeason,
   isValidSnoozeCount,
 } from '../../domain/episode-release';
+import { WatchActionNoticeService } from '../watch-action-notice/watch-action-notice.service';
 
 type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
 
@@ -276,11 +277,13 @@ export class ItemViewComponent {
     () => isValidSnoozeCount(this.snoozeCount()) && this.snoozeCount() > 0,
   );
   readonly actions = new MutationFeedback(watchActionFailure);
+  private readonly notices = inject(WatchActionNoticeService);
 
   clearDeferral() {
     const item = this.item();
     if (!item) return;
-    return this.actions.run(
+    return this.notices.run(
+      this.actions,
       () => this.watchListService.clearDeferral(item.id),
       'Unable to clear the availability deferral.',
     );
@@ -290,19 +293,24 @@ export class ItemViewComponent {
     const item = this.item();
     if (!item) return;
 
-    return this.actions.run(() => {
-      if (action === 'watched') return this.watchListService.markWatched(item.id);
-      if (action === 'started') return this.watchListService.markStarted(item.id);
-      if (action === 'paused') return this.watchListService.markPaused(item.id);
-      return this.watchListService.markDropped(item.id);
-    }, 'Could not save the watch action.');
+    return this.notices.run(
+      this.actions,
+      () => {
+        if (action === 'watched') return this.watchListService.markWatched(item.id);
+        if (action === 'started') return this.watchListService.markStarted(item.id);
+        if (action === 'paused') return this.watchListService.markPaused(item.id);
+        return this.watchListService.markDropped(item.id);
+      },
+      'Could not save the watch action.',
+    );
   }
 
   changeReleaseDelay(change: 1 | -1) {
     const item = this.item();
     if (!item || !this.showReleaseDelayControls()) return;
     if (change === 1 ? !this.canSnooze() : !this.canRemoveDelay()) return;
-    return this.actions.run(
+    return this.notices.run(
+      this.actions,
       () =>
         change === 1
           ? this.watchListService.snoozeOneWeek(item.id)

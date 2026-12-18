@@ -4,6 +4,7 @@ import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { EMPTY, filter, map } from 'rxjs';
 import { ThemeSwitcherComponent } from './components/theme-switcher/theme-switcher.component';
+import { WatchActionNoticeComponent } from './components/watch-action-notice/watch-action-notice.component';
 import { StorageService } from './services/storage.service';
 import { BrowserSettingsStorage } from './services/browser-settings-storage.service';
 import { ImageStorageService } from './services/image-storage.service';
@@ -14,7 +15,13 @@ import {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ThemeSwitcherComponent],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    ThemeSwitcherComponent,
+    WatchActionNoticeComponent,
+  ],
   templateUrl: './app.html',
   styles: [':host { display: block; min-height: 100vh; }'],
 })
