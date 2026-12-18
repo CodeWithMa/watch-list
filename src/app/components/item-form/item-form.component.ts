@@ -42,14 +42,12 @@ export interface ItemFormAutofillPatch {
   selector: 'app-item-form',
   imports: [CommonModule, FormsModule, SeasonEditorComponent, PosterPickerComponent],
   template: `
-    <form
-      (ngSubmit)="submit()"
-      #itemForm="ngForm"
-      class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-8 rounded-lg"
-    >
+    <form (ngSubmit)="submit()" #itemForm="ngForm" class="card p-5">
       <fieldset [disabled]="busy()" class="border-0 p-0 m-0 min-w-0">
-        <div class="mb-6">
-          <label for="title" class="block mb-2 font-medium text-light-font dark:text-dark-font"
+        <div class="mb-4">
+          <label
+            for="title"
+            class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
             >Title *</label
           >
           <div class="search-input-group">
@@ -69,11 +67,13 @@ export interface ItemFormAutofillPatch {
             <div class="text-accent-danger text-sm mt-1">Title is required</div>
           }
           @if (duplicateTitleHint()) {
-            <div class="text-accent-secondary text-sm mt-1">{{ duplicateTitleHint() }}</div>
+            <div class="text-light-font-secondary dark:text-dark-font-secondary text-sm mt-1">
+              {{ duplicateTitleHint() }}
+            </div>
           }
           @if (showSuggestions()) {
             <div
-              class="mt-3 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary overflow-hidden"
+              class="mt-2 border border-light-border dark:border-dark-border rounded-lg bg-light-bg-secondary dark:bg-dark-bg-secondary overflow-hidden"
             >
               @if (suggestionsLoading()) {
                 <div
@@ -82,13 +82,17 @@ export interface ItemFormAutofillPatch {
                   Searching...
                 </div>
               } @else if (suggestionsError()) {
-                <div class="px-3 py-2 text-sm text-accent-secondary">{{ suggestionsError() }}</div>
+                <div
+                  class="px-3 py-2 text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                >
+                  {{ suggestionsError() }}
+                </div>
               } @else if (suggestions().length > 0) {
                 @for (suggestion of suggestions(); track suggestion.source + '-' + suggestion.id) {
                   <button
                     type="button"
                     (click)="selectSuggestion(suggestion)"
-                    class="w-full text-left px-3 py-3 border-0 border-b border-light-border dark:border-dark-border last:border-b-0 bg-transparent hover:bg-light-hover dark:hover:bg-dark-hover cursor-pointer"
+                    class="w-full text-left px-3 py-2 border-0 border-b border-light-border dark:border-dark-border last:border-b-0 bg-transparent hover:bg-light-hover dark:hover:bg-dark-hover cursor-pointer"
                   >
                     <span class="block text-light-font dark:text-dark-font font-medium">
                       {{ suggestion.title }}
@@ -122,8 +126,10 @@ export interface ItemFormAutofillPatch {
           }
         </div>
 
-        <div class="mb-6">
-          <span class="block mb-2 font-medium text-light-font dark:text-dark-font">Poster</span>
+        <div class="mb-4">
+          <span class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
+            >Poster</span
+          >
           <app-poster-picker
             [posterId]="formValue().posterId"
             [searchSeed]="formValue().title"
@@ -133,8 +139,10 @@ export interface ItemFormAutofillPatch {
           />
         </div>
 
-        <div class="mb-6">
-          <label for="type" class="block mb-2 font-medium text-light-font dark:text-dark-font"
+        <div class="mb-4">
+          <label
+            for="type"
+            class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
             >Type *</label
           >
           <select
@@ -150,8 +158,10 @@ export interface ItemFormAutofillPatch {
           </select>
         </div>
 
-        <div class="mb-6">
-          <label for="groupId" class="block mb-2 font-medium text-light-font dark:text-dark-font"
+        <div class="mb-4">
+          <label
+            for="groupId"
+            class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
             >Group *</label
           >
           <select
@@ -168,24 +178,26 @@ export interface ItemFormAutofillPatch {
           </select>
         </div>
 
-        <div class="mb-6">
-          <label class="flex items-center gap-3 cursor-pointer">
+        <div class="mb-4">
+          <label class="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               id="isAdult"
               [ngModel]="formValue().isAdult"
               (ngModelChange)="updateIsAdult($event)"
               name="isAdult"
-              class="w-5 h-5"
+              class="w-4 h-4 accent-accent-primary"
             />
             <span class="text-light-font dark:text-dark-font">Adult content</span>
           </label>
         </div>
 
         @if (showStatusPicker()) {
-          <div class="mb-6">
-            <span class="block mb-2 font-medium text-light-font dark:text-dark-font">Status:</span>
-            <div class="flex flex-wrap gap-3">
+          <div class="mb-4">
+            <span class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
+              >Status:</span
+            >
+            <div class="chip-group flex flex-wrap gap-2">
               @for (status of itemStatuses; track status) {
                 <button
                   type="button"
@@ -200,14 +212,14 @@ export interface ItemFormAutofillPatch {
         }
 
         @if (showStartImmediately()) {
-          <div class="mb-6">
-            <label class="flex items-center gap-3 cursor-pointer">
+          <div class="mb-4">
+            <label class="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 [ngModel]="formValue().startImmediately"
                 (ngModelChange)="updateStartImmediately($event)"
                 name="startImmediately"
-                class="w-5 h-5"
+                class="w-4 h-4 accent-accent-primary"
               />
               <span class="text-light-font dark:text-dark-font">Start watching immediately</span>
             </label>
@@ -215,9 +227,11 @@ export interface ItemFormAutofillPatch {
         }
 
         @if (isEpisodic(formValue().type)) {
-          <div class="border-t border-light-border dark:border-dark-border pt-6 mt-6">
-            <div class="mb-6">
-              <label for="season" class="block mb-2 font-medium text-light-font dark:text-dark-font"
+          <div class="border-t border-light-border dark:border-dark-border pt-4 mt-4">
+            <div class="mb-4">
+              <label
+                for="season"
+                class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
                 >Season</label
               >
               <input
@@ -230,10 +244,10 @@ export interface ItemFormAutofillPatch {
                 class="form-control"
               />
             </div>
-            <div class="mb-6">
+            <div class="mb-4">
               <label
                 for="episode"
-                class="block mb-2 font-medium text-light-font dark:text-dark-font"
+                class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
                 >Episode</label
               >
               <input
@@ -260,7 +274,7 @@ export interface ItemFormAutofillPatch {
 
         @if (showDirtyState() && isDirty()) {
           <div
-            class="mb-4 px-3 py-2 rounded bg-light-bg-secondary dark:bg-dark-bg-secondary border border-accent-secondary text-accent-secondary text-sm"
+            class="mb-4 px-3 py-2 rounded-md bg-light-bg-secondary dark:bg-dark-bg-secondary border border-accent-secondary text-light-font-secondary dark:text-dark-font-secondary text-sm"
           >
             You have unsaved changes
           </div>
@@ -269,19 +283,11 @@ export interface ItemFormAutofillPatch {
         @if (error()) {
           <div role="alert" class="text-accent-danger mt-4">{{ error() }}</div>
         }
-        <div class="flex gap-4 mt-8">
-          <button
-            type="submit"
-            class="px-8 py-3 bg-accent-primary text-white border-none rounded cursor-pointer text-base font-medium hover:bg-accent-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
-            [disabled]="isSubmitDisabled()"
-          >
+        <div class="flex gap-2 mt-6">
+          <button type="submit" class="btn btn-primary" [disabled]="isSubmitDisabled()">
             {{ submitLabel() }}
           </button>
-          <button
-            type="button"
-            (click)="handleCancel()"
-            class="px-8 py-3 bg-accent-secondary text-white border-none rounded cursor-pointer text-base hover:bg-accent-secondary-hover"
-          >
+          <button type="button" (click)="handleCancel()" class="btn">
             {{ cancelLabel() }}
           </button>
         </div>

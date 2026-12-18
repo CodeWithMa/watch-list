@@ -3,81 +3,83 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-light-bg-primary: #f5f5f5;
-  --color-light-bg-secondary: #ffffff;
-  --color-light-bg-tertiary: #f8f9fa;
-  --color-light-font: #333333;
-  --color-light-font-secondary: #666666;
-  --color-light-font-muted: #999999;
-  --color-light-border: #e0e0e0;
-  --color-light-border-light: #eeeeee;
+  --color-light-bg-primary: #ffffff;
+  --color-light-bg-secondary: #fafafa;
+  --color-light-bg-tertiary: #f7f7f7;
+  --color-light-font: #0a0a0a;
+  --color-light-font-secondary: #5c5c5c;
+  --color-light-font-muted: #a3a3a3;
+  --color-light-border: #e5e5e5;
+  --color-light-border-light: #efefef;
 
-  --color-dark-bg-primary: #1a1a1a;
-  --color-dark-bg-secondary: #2d2d2d;
-  --color-dark-bg-tertiary: #252525;
-  --color-dark-font: #e0e0e0;
-  --color-dark-font-secondary: #b0b0b0;
-  --color-dark-font-muted: #808080;
-  --color-dark-border: #404040;
-  --color-dark-border-light: #333333;
+  --color-dark-bg-primary: #000000;
+  --color-dark-bg-secondary: #0a0a0a;
+  --color-dark-bg-tertiary: #0c0c0c;
+  --color-dark-font: #f5f5f5;
+  --color-dark-font-secondary: #9a9a9a;
+  --color-dark-font-muted: #6b6b6b;
+  --color-dark-border: #262626;
+  --color-dark-border-light: #1c1c1c;
 
-  --color-accent-primary: #007bff;
-  --color-accent-primary-hover: #0056b3;
-  --color-accent-success: #28a745;
-  --color-accent-success-hover: #218838;
-  --color-accent-info: #17a2b8;
-  --color-accent-info-hover: #138496;
-  --color-accent-warning: #ffc107;
-  --color-accent-warning-hover: #e0a800;
-  --color-accent-danger: #dc3545;
-  --color-accent-danger-hover: #c82333;
-  --color-accent-secondary: #6c757d;
-  --color-accent-secondary-hover: #5a6268;
+  --color-accent-primary: #3b82f6;
+  --color-accent-primary-hover: #2563eb;
+  --color-accent-success: #16a34a;
+  --color-accent-success-hover: #15803d;
+  --color-accent-info: #0284c7;
+  --color-accent-info-hover: #0369a1;
+  --color-accent-warning: #eab308;
+  --color-accent-warning-hover: #ca8a04;
+  --color-accent-danger: #dc2626;
+  --color-accent-danger-hover: #b91c1c;
+  --color-accent-secondary: #525252;
+  --color-accent-secondary-hover: #404040;
 
-  --color-light-hover: #e9ecef;
-  --color-dark-hover: #333333;
+  --color-light-hover: #f0f0f0;
+  --color-dark-hover: #1a1a1a;
 
-  --color-status-not-started-bg-light: #fff3cd;
-  --color-status-not-started-text-light: #856404;
-  --color-status-not-started-bg-dark: #856404;
-  --color-status-not-started-text-dark: #fff3cd;
+  --color-status-not-started-bg-light: #fef9c3;
+  --color-status-not-started-text-light: #854d0e;
+  --color-status-not-started-bg-dark: #2a230a;
+  --color-status-not-started-text-dark: #fde68a;
 
-  --color-status-in-progress-bg-light: #d1ecf1;
-  --color-status-in-progress-text-light: #0c5460;
-  --color-status-in-progress-bg-dark: #0c5460;
-  --color-status-in-progress-text-dark: #d1ecf1;
+  --color-status-in-progress-bg-light: #dbeafe;
+  --color-status-in-progress-text-light: #1e40af;
+  --color-status-in-progress-bg-dark: #0f1d33;
+  --color-status-in-progress-text-dark: #93c5fd;
 
-  --color-status-completed-bg-light: #d4edda;
-  --color-status-completed-text-light: #155724;
-  --color-status-completed-bg-dark: #155724;
-  --color-status-completed-text-dark: #d4edda;
+  --color-status-completed-bg-light: #dcfce7;
+  --color-status-completed-text-light: #166534;
+  --color-status-completed-bg-dark: #0b2416;
+  --color-status-completed-text-dark: #86efac;
 
-  --color-status-dropped-bg-light: #f8d7da;
-  --color-status-dropped-text-light: #721c24;
-  --color-status-dropped-bg-dark: #721c24;
-  --color-status-dropped-text-dark: #f8d7da;
+  --color-status-dropped-bg-light: #fee2e2;
+  --color-status-dropped-text-light: #991b1b;
+  --color-status-dropped-bg-dark: #2a0f0f;
+  --color-status-dropped-text-dark: #fca5a5;
 
-  --color-status-paused-bg-light: #e0d4f5;
+  --color-status-paused-bg-light: #ede9fe;
   --color-status-paused-text-light: #5b21b6;
-  --color-status-paused-bg-dark: #5b21b6;
-  --color-status-paused-text-dark: #e0d4f5;
+  --color-status-paused-bg-dark: #1e1433;
+  --color-status-paused-text-dark: #c4b5fd;
 
-  --color-error-bg-light: #f8d7da;
-  --color-error-text-light: #721c24;
-  --color-error-border-light: #f5c6cb;
-  --color-error-bg-dark: #721c24;
-  --color-error-text-dark: #f8d7da;
-  --color-error-border-dark: #721c24;
+  --color-error-bg-light: #fef2f2;
+  --color-error-text-light: #991b1b;
+  --color-error-border-light: #fecaca;
+  --color-error-bg-dark: #1a0a0a;
+  --color-error-text-dark: #fca5a5;
+  --color-error-border-dark: #4c1d1d;
 
-  --color-success-bg-light: #d4edda;
-  --color-success-text-light: #155724;
-  --color-success-border-light: #c3e6cb;
-  --color-success-bg-dark: #155724;
-  --color-success-text-dark: #d4edda;
-  --color-success-border-dark: #155724;
+  --color-success-bg-light: #f0fdf4;
+  --color-success-text-light: #166534;
+  --color-success-border-light: #bbf7d0;
+  --color-success-bg-dark: #07190e;
+  --color-success-text-dark: #86efac;
+  --color-success-border-dark: #14532d;
 
-  --shadow-light: 0 2px 4px rgba(0, 0, 0, 0.1);
-  --shadow-dark: 0 2px 4px rgba(0, 0, 0, 0.5);
+  --shadow-light: 0 0 #0000;
+  --shadow-dark: 0 0 #0000;
+
+  --container-page: 1200px;
 
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
@@ -91,6 +93,7 @@
 
   html {
     color-scheme: light;
+    font-size: 14px;
   }
 
   html.dark {
@@ -119,24 +122,68 @@
 
 @layer components {
   .page-container {
-    @apply max-w-[1200px] mx-auto p-8;
+    @apply max-w-page mx-auto p-8;
   }
 
   .form-control {
-    @apply w-full p-3 border border-light-border dark:border-dark-border rounded text-base box-border bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary focus:shadow-[0_0_0_2px_rgba(0,123,255,0.25)];
+    @apply w-full px-2.5 py-1.5 border border-light-border dark:border-dark-border rounded-md text-sm box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
   }
 
   .form-control-sm {
-    @apply w-full p-2 border border-light-border dark:border-dark-border rounded text-base box-border bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
+    @apply w-full px-2 py-1 border border-light-border dark:border-dark-border rounded-md text-sm box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md cursor-pointer text-sm font-medium no-underline border border-light-border dark:border-dark-border text-light-font dark:text-dark-font transition-colors duration-150 hover:bg-light-hover dark:hover:bg-dark-hover disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+
+  .btn-sm {
+    @apply h-7 px-2.5;
+  }
+
+  .btn-primary {
+    @apply border-transparent bg-accent-primary text-white hover:bg-accent-primary-hover dark:border-transparent dark:text-white dark:hover:bg-accent-primary-hover;
+  }
+
+  .btn-danger {
+    @apply border-transparent bg-accent-danger text-white hover:bg-accent-danger-hover dark:border-transparent dark:text-white dark:hover:bg-accent-danger-hover;
+  }
+
+  .page-title {
+    @apply m-0 text-xl font-semibold text-light-font dark:text-dark-font;
+  }
+
+  .section-title {
+    @apply m-0 mb-3 text-base font-medium text-light-font dark:text-dark-font;
+  }
+
+  .card {
+    @apply rounded-lg border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary;
+  }
+
+  .poster-placeholder {
+    @apply invert opacity-60 dark:invert-0;
+  }
+
+  .settings-heading {
+    @apply mt-8 mb-3 text-base font-medium text-light-font dark:text-dark-font;
+  }
+
+  .settings-card {
+    @apply rounded-lg border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary divide-y divide-light-border dark:divide-dark-border-light;
+  }
+
+  .settings-row {
+    @apply flex items-center justify-between gap-6 px-4 py-3;
   }
 
   .search-input-group {
-    --search-control-size: 3.125rem;
+    --search-control-size: 2.25rem;
     @apply flex items-stretch;
   }
 
   .search-input-group-sm {
-    --search-control-size: 2.75rem;
+    --search-control-size: 2rem;
   }
 
   .search-input-group > input {
@@ -148,7 +195,7 @@
   }
 
   .search-input-group:has(> input:focus) {
-    @apply rounded shadow-[0_0_0_2px_rgba(0,123,255,0.25)];
+    @apply rounded-md;
   }
 
   .search-input-group > input:focus {
@@ -157,6 +204,14 @@
 }
 
 @layer utilities {
+  .chip-group > button {
+    @apply h-7 px-2.5 py-0 rounded-md text-sm font-normal shadow-none;
+  }
+
+  .chip-group > button.bg-light-bg-tertiary {
+    @apply bg-light-hover dark:bg-dark-hover;
+  }
+
   .search-input-group:has(> input:focus) > app-search-provider-select > button {
     @apply border-y-accent-primary border-l-accent-primary;
   }

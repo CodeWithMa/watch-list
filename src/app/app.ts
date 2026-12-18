@@ -13,6 +13,15 @@ import {
   UnsupportedRecoveryFormatError,
 } from './services/import-export.service';
 
+const NAV_LINKS = [
+  { path: '/', label: 'Home' },
+  { path: '/items', label: 'Items' },
+  { path: '/history', label: 'History' },
+  { path: '/stats', label: 'Stats' },
+  { path: '/groups', label: 'Groups' },
+  { path: '/settings', label: 'Settings' },
+];
+
 @Component({
   selector: 'app-root',
   imports: [
@@ -30,6 +39,7 @@ export class App {
   private readonly importExportService = inject(ImportExportService);
   private readonly document = inject(DOCUMENT);
   private readonly updates = inject(SwUpdate, { optional: true });
+  protected readonly navLinks = NAV_LINKS;
   protected readonly saveError = this.storageService.getSaveErrorSignal();
   protected readonly inMemorySession = this.storageService.getInMemorySessionSignal();
   protected readonly settingsUnavailable = inject(BrowserSettingsStorage).unavailable;

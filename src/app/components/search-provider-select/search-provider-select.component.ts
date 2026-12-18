@@ -30,19 +30,19 @@ import { SuggestionSource } from '../../models/suggestion.model';
         aria-haspopup="menu"
         [attr.aria-expanded]="isOpen()"
         (click)="toggle()"
-        class="flex size-(--search-control-size) items-center justify-center rounded-l border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary hover:bg-light-hover dark:hover:bg-dark-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-primary focus-visible:-outline-offset-2"
+        class="flex size-(--search-control-size) items-center justify-center rounded-l-md border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary hover:bg-light-hover dark:hover:bg-dark-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-primary focus-visible:-outline-offset-2"
       >
         <img
           [src]="'icons/providers/' + (value() ?? sources()[0]) + '.svg'"
           alt=""
-          class="size-6"
+          class="size-4"
         />
       </button>
       @if (isOpen()) {
         <div
           role="menu"
           [attr.aria-label]="label()"
-          class="absolute left-0 top-full z-30 mt-1 min-w-40 p-1 rounded border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary shadow-lg"
+          class="absolute left-0 top-full z-30 mt-1 min-w-40 p-1 rounded-lg border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary shadow-lg"
         >
           @for (source of sources(); track source; let index = $index) {
             <button
@@ -53,9 +53,9 @@ import { SuggestionSource } from '../../models/suggestion.model';
               tabindex="-1"
               (focus)="activeIndex.set(index)"
               (click)="select(source)"
-              class="flex w-full items-center gap-3 rounded px-3 py-2 text-sm text-light-font dark:text-dark-font hover:bg-light-hover dark:hover:bg-dark-hover focus:bg-light-hover dark:focus:bg-dark-hover focus-visible:outline-2 focus-visible:outline-accent-primary cursor-pointer"
+              class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-light-font dark:text-dark-font hover:bg-light-hover dark:hover:bg-dark-hover focus:bg-light-hover dark:focus:bg-dark-hover focus-visible:outline-2 focus-visible:outline-accent-primary cursor-pointer"
             >
-              <img [src]="'icons/providers/' + source + '.svg'" alt="" class="size-5" />
+              <img [src]="'icons/providers/' + source + '.svg'" alt="" class="size-4" />
               <span>{{ labels[source] }}</span>
               @if (source === value()) {
                 <span aria-hidden="true" class="ml-auto text-accent-primary">✓</span>

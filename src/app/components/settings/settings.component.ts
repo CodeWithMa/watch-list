@@ -35,330 +35,326 @@ const TITLE_LANGUAGE_LABELS: Record<TitleLanguage, string> = {
     DiscussionSettingsComponent,
   ],
   template: `
-    <div>
-      <h1 class="text-2xl mb-8 text-light-font dark:text-dark-font">Settings</h1>
+    <div class="max-w-3xl mx-auto">
+      <h1 class="text-xl font-semibold mb-2 text-light-font dark:text-dark-font">Settings</h1>
 
-      <div class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-6 rounded-lg mb-6">
-        <h2 class="text-xl mt-0 mb-4 text-light-font-secondary dark:text-dark-font-secondary">
-          TMDB
-        </h2>
-        <div class="mb-4">
+      <h2 class="settings-heading">TMDB</h2>
+      <div class="settings-card">
+        <div class="settings-row">
+          <p class="m-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+            This product uses the TMDB API but is not endorsed or certified by TMDB.
+          </p>
           <a
             href="https://www.themoviedb.org"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-block"
+            class="inline-block shrink-0"
           >
             <img
               src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg"
               alt="TMDB"
-              class="h-12 w-auto"
+              class="h-8 w-auto"
             />
           </a>
-          <p class="mt-3 mb-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
-            This product uses the TMDB API but is not endorsed or certified by TMDB.
-          </p>
         </div>
-        <div class="mb-4">
-          <label for="tmdbToken" class="block mb-2 font-medium text-light-font dark:text-dark-font"
-            >API Read Access Token</label
-          >
+        <div class="settings-row">
+          <div>
+            <label for="tmdbToken" class="block text-light-font dark:text-dark-font"
+              >API Read Access Token</label
+            >
+            <p class="mt-0.5 mb-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+              Preferred for movie &amp; series suggestions.
+            </p>
+          </div>
           <input
             id="tmdbToken"
             type="password"
             [ngModel]="tmdbToken()"
             (ngModelChange)="tmdbToken.set($event)"
             autocomplete="off"
-            class="form-control"
+            class="form-control-sm max-w-72"
           />
-          <p class="mt-2 mb-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
-            Preferred for movie &amp; series suggestions.
-          </p>
         </div>
-        <div class="mb-4">
-          <label for="tmdbApiKey" class="block mb-2 font-medium text-light-font dark:text-dark-font"
-            >API Key</label
-          >
+        <div class="settings-row">
+          <div>
+            <label for="tmdbApiKey" class="block text-light-font dark:text-dark-font"
+              >API Key</label
+            >
+            <p class="mt-0.5 mb-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+              Fallback if no token is set.
+            </p>
+          </div>
           <input
             id="tmdbApiKey"
             type="password"
             [ngModel]="tmdbApiKey()"
             (ngModelChange)="tmdbApiKey.set($event)"
             autocomplete="off"
-            class="form-control"
+            class="form-control-sm max-w-72"
           />
-          <p class="mt-2 mb-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
-            Fallback if no token is set.
-          </p>
         </div>
-        <div class="flex flex-wrap gap-3">
-          <button
-            (click)="saveTmdbToken()"
-            class="px-6 py-3 border-none rounded cursor-pointer text-base font-medium bg-accent-primary text-white hover:bg-accent-primary-hover"
-          >
-            Save Credentials
-          </button>
-          <button
-            (click)="clearTmdbToken()"
-            class="px-6 py-3 border-none rounded cursor-pointer text-base font-medium bg-accent-secondary text-white hover:bg-accent-secondary-hover"
-          >
-            Clear Credentials
-          </button>
-        </div>
-        @if (tmdbSettingsMessage()) {
-          <div class="mt-4 text-sm text-accent-secondary">{{ tmdbSettingsMessage() }}</div>
-        }
-      </div>
-
-      <div class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-6 rounded-lg mb-6">
-        <h2 class="text-xl mt-0 mb-4 text-light-font-secondary dark:text-dark-font-secondary">
-          Suggestion Providers
-        </h2>
-        <p class="text-sm text-light-font-secondary dark:text-dark-font-secondary">
-          Choose which sources are used for title and poster suggestions. Disabled providers are not
-          queried.
-        </p>
-        <div class="mt-4 flex flex-col gap-3">
-          <label class="flex items-center gap-3 cursor-pointer">
-            <input
-              id="providerToggleTmdb"
-              type="checkbox"
-              [checked]="tmdbEnabled()"
-              (change)="toggleProvider('tmdb', $event)"
-              class="w-5 h-5"
-            />
-            <span class="text-light-font dark:text-dark-font">TMDB — Movies &amp; Series</span>
-          </label>
-          <label class="flex items-center gap-3 cursor-pointer">
-            <input
-              id="providerToggleJikan"
-              type="checkbox"
-              [checked]="jikanEnabled()"
-              (change)="toggleProvider('jikan', $event)"
-              class="w-5 h-5"
-            />
-            <span class="text-light-font dark:text-dark-font"
-              >Jikan (MyAnimeList) — TV / Movie / OVA / ONA</span
-            >
-          </label>
-          <label class="flex items-center gap-3 cursor-pointer">
-            <input
-              id="providerToggleAnilist"
-              type="checkbox"
-              [checked]="anilistEnabled()"
-              (change)="toggleProvider('anilist', $event)"
-              class="w-5 h-5"
-            />
-            <span class="text-light-font dark:text-dark-font">AniList — Anime</span>
-          </label>
-        </div>
-
-        <div class="mt-6 pt-6 border-t border-light-border dark:border-dark-border">
-          <h3 class="text-base font-medium mb-3 text-light-font dark:text-dark-font">
-            Adult content
-          </h3>
-          <label class="flex items-center gap-3 cursor-pointer">
-            <input
-              id="includeAdultToggle"
-              type="checkbox"
-              [checked]="includeAdult()"
-              (change)="toggleAdult($event)"
-              class="w-5 h-5"
-            />
-            <span class="text-light-font dark:text-dark-font"
-              >Include adult / NSFW results (TMDB, Jikan, AniList)</span
-            >
-          </label>
-
-          <fieldset class="mt-4">
-            <legend class="text-sm font-medium text-light-font dark:text-dark-font mb-2">
-              Display adult items in your collection
-            </legend>
-            <div class="flex flex-col gap-2">
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="radio"
-                  name="adultDisplayMode"
-                  value="show"
-                  [checked]="adultDisplayMode() === 'show'"
-                  (change)="setAdultDisplayMode('show')"
-                  class="w-4 h-4"
-                />
-                <span class="text-sm text-light-font dark:text-dark-font"
-                  >Show — no filtering or blur</span
-                >
-              </label>
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="radio"
-                  name="adultDisplayMode"
-                  value="blur"
-                  [checked]="adultDisplayMode() === 'blur'"
-                  (change)="setAdultDisplayMode('blur')"
-                  class="w-4 h-4"
-                />
-                <span class="text-sm text-light-font dark:text-dark-font"
-                  >Blur posters — click to reveal</span
-                >
-              </label>
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="radio"
-                  name="adultDisplayMode"
-                  value="hide"
-                  [checked]="adultDisplayMode() === 'hide'"
-                  (change)="setAdultDisplayMode('hide')"
-                  class="w-4 h-4"
-                />
-                <span class="text-sm text-light-font dark:text-dark-font"
-                  >Hide — remove adult items from lists</span
-                >
-              </label>
-            </div>
-          </fieldset>
-        </div>
-
-        <div class="mt-6 pt-6 border-t border-light-border dark:border-dark-border">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-base font-medium text-light-font dark:text-dark-font">
-              Anime title language order
-            </h3>
+        <div class="settings-row">
+          <div class="text-sm text-light-font-secondary dark:text-dark-font-secondary">
+            {{ tmdbSettingsMessage() }}
+          </div>
+          <div class="flex gap-2 shrink-0">
             <button
-              type="button"
-              (click)="resetTitlePreference()"
-              class="text-xs text-accent-primary hover:underline bg-transparent border-none cursor-pointer p-0"
-              aria-label="Reset title language order to default"
+              (click)="saveTmdbToken()"
+              class="h-8 px-3 border-none rounded-md cursor-pointer text-sm font-medium bg-accent-primary text-white hover:bg-accent-primary-hover"
             >
-              Reset
+              Save Credentials
+            </button>
+            <button
+              (click)="clearTmdbToken()"
+              class="h-8 px-3 rounded-md cursor-pointer text-sm font-medium border border-light-border dark:border-dark-border text-light-font dark:text-dark-font hover:bg-light-hover dark:hover:bg-dark-hover"
+            >
+              Clear Credentials
             </button>
           </div>
-          <p class="text-xs mb-3 text-light-font-secondary dark:text-dark-font-secondary">
-            Top is tried first. Reorder with up/down. Applies to AniList &amp; Jikan suggestions.
-          </p>
-          <ol class="flex flex-col gap-2" aria-label="Title language preference order">
-            @for (lang of titleOrder(); track lang; let i = $index) {
-              <li
-                class="flex items-center justify-between p-3 rounded bg-light-bg-secondary dark:bg-dark-bg-secondary"
-              >
-                <div class="flex items-center gap-3">
-                  <span
-                    class="text-sm font-medium text-light-font-secondary dark:text-dark-font-secondary w-6"
-                    >{{ i + 1 }}.</span
-                  >
-                  <span class="text-sm text-light-font dark:text-dark-font">{{
-                    titleLanguageLabel(lang)
-                  }}</span>
-                  <span class="text-xs text-light-font-secondary dark:text-dark-font-secondary"
-                    >({{ lang }})</span
-                  >
-                </div>
-                <div class="flex items-center gap-1">
-                  <button
-                    type="button"
-                    (click)="moveTitleUp(i)"
-                    [disabled]="i === 0"
-                    class="px-2 py-1 text-xs rounded border border-light-border dark:border-dark-border bg-light-bg-tertiary dark:bg-dark-bg-tertiary disabled:opacity-40 disabled:cursor-not-allowed hover:bg-light-bg-secondary dark:hover:bg-dark-bg-secondary"
-                    [attr.aria-label]="'Move ' + titleLanguageLabel(lang) + ' up'"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    (click)="moveTitleDown(i)"
-                    [disabled]="i === titleOrder().length - 1"
-                    class="px-2 py-1 text-xs rounded border border-light-border dark:border-dark-border bg-light-bg-tertiary dark:bg-dark-bg-tertiary disabled:opacity-40 disabled:cursor-not-allowed hover:bg-light-bg-secondary dark:hover:bg-dark-bg-secondary"
-                    [attr.aria-label]="'Move ' + titleLanguageLabel(lang) + ' down'"
-                  >
-                    ↓
-                  </button>
-                </div>
-              </li>
-            }
-          </ol>
         </div>
       </div>
 
-      <div class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-6 rounded-lg mb-6">
-        <h2 class="text-xl mt-0 mb-4 text-light-font-secondary dark:text-dark-font-secondary">
-          Anime Suggestions
-        </h2>
-        <p class="text-sm text-light-font-secondary dark:text-dark-font-secondary">
-          <a
-            href="https://anilist.co"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-accent-primary hover:underline font-medium"
-            >AniList</a
+      <h2 class="settings-heading">Suggestion Providers</h2>
+      <p class="-mt-1 mb-3 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+        Choose which sources are used for title and poster suggestions. Disabled providers are not
+        queried.
+      </p>
+      <div class="settings-card">
+        <label class="settings-row cursor-pointer">
+          <span class="text-light-font dark:text-dark-font">TMDB — Movies &amp; Series</span>
+          <input
+            id="providerToggleTmdb"
+            type="checkbox"
+            [checked]="tmdbEnabled()"
+            (change)="toggleProvider('tmdb', $event)"
+            class="w-4 h-4 accent-accent-primary"
+          />
+        </label>
+        <label class="settings-row cursor-pointer">
+          <span class="text-light-font dark:text-dark-font"
+            >Jikan (MyAnimeList) — TV / Movie / OVA / ONA</span
           >
-          &amp;
-          <a
-            href="https://jikan.moe"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-accent-primary hover:underline font-medium"
-            >Jikan</a
+          <input
+            id="providerToggleJikan"
+            type="checkbox"
+            [checked]="jikanEnabled()"
+            (change)="toggleProvider('jikan', $event)"
+            class="w-4 h-4 accent-accent-primary"
+          />
+        </label>
+        <label class="settings-row cursor-pointer">
+          <span class="text-light-font dark:text-dark-font">AniList — Anime</span>
+          <input
+            id="providerToggleAnilist"
+            type="checkbox"
+            [checked]="anilistEnabled()"
+            (change)="toggleProvider('anilist', $event)"
+            class="w-4 h-4 accent-accent-primary"
+          />
+        </label>
+      </div>
+
+      <h3 class="settings-heading">Adult content</h3>
+      <div class="settings-card">
+        <label class="settings-row cursor-pointer">
+          <span class="text-light-font dark:text-dark-font"
+            >Include adult / NSFW results (TMDB, Jikan, AniList)</span
           >
-          (<a
-            href="https://myanimelist.net"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-accent-primary hover:underline"
-            >MyAnimeList</a
-          >) — public APIs, no setup required.
-        </p>
-        <p class="mt-2 text-sm text-light-font-secondary dark:text-dark-font-secondary">
-          TV / Movie / OVA / ONA · SFW by default (toggle in Suggestion Providers) ·
-          <a
-            href="https://anilist.gitbook.io/anilist-apiv2-docs/docs/guide/rate-limiting"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-accent-primary hover:underline"
-            >AniList limits</a
+          <input
+            id="includeAdultToggle"
+            type="checkbox"
+            [checked]="includeAdult()"
+            (change)="toggleAdult($event)"
+            class="w-4 h-4 accent-accent-primary"
+          />
+        </label>
+        <fieldset class="settings-row m-0 border-0">
+          <legend class="float-left text-light-font dark:text-dark-font">
+            Display adult items in your collection
+          </legend>
+          <div class="flex flex-col gap-1.5">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="adultDisplayMode"
+                value="show"
+                [checked]="adultDisplayMode() === 'show'"
+                (change)="setAdultDisplayMode('show')"
+                class="w-3.5 h-3.5 accent-accent-primary"
+              />
+              <span class="text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                >Show — no filtering or blur</span
+              >
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="adultDisplayMode"
+                value="blur"
+                [checked]="adultDisplayMode() === 'blur'"
+                (change)="setAdultDisplayMode('blur')"
+                class="w-3.5 h-3.5 accent-accent-primary"
+              />
+              <span class="text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                >Blur posters — click to reveal</span
+              >
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="adultDisplayMode"
+                value="hide"
+                [checked]="adultDisplayMode() === 'hide'"
+                (change)="setAdultDisplayMode('hide')"
+                class="w-3.5 h-3.5 accent-accent-primary"
+              />
+              <span class="text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                >Hide — remove adult items from lists</span
+              >
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <h3 class="settings-heading">Anime title language order</h3>
+      <div class="settings-card">
+        <div class="settings-row">
+          <p class="m-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+            Top is tried first. Reorder with up/down. Applies to AniList &amp; Jikan suggestions.
+          </p>
+          <button
+            type="button"
+            (click)="resetTitlePreference()"
+            class="h-7 px-2.5 shrink-0 rounded-md cursor-pointer text-sm border border-light-border dark:border-dark-border text-light-font dark:text-dark-font hover:bg-light-hover dark:hover:bg-dark-hover"
+            aria-label="Reset title language order to default"
           >
-          ·
-          <a
-            href="https://docs.api.jikan.moe/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-accent-primary hover:underline"
-            >Jikan docs</a
-          >
-          (3 req/s)
-        </p>
-        <p class="mt-2 text-xs text-light-font-secondary dark:text-dark-font-secondary">
-          Not endorsed by AniList or MyAnimeList / Jikan.
-        </p>
+            Reset
+          </button>
+        </div>
+        <ol class="m-0 p-0 list-none" aria-label="Title language preference order">
+          @for (lang of titleOrder(); track lang; let i = $index) {
+            <li
+              class="settings-row border-t border-light-border dark:border-dark-border-light first:border-t-0"
+            >
+              <div class="flex items-center gap-3">
+                <span class="text-sm text-light-font-muted dark:text-dark-font-muted w-4"
+                  >{{ i + 1 }}.</span
+                >
+                <span class="text-light-font dark:text-dark-font">{{
+                  titleLanguageLabel(lang)
+                }}</span>
+                <span class="text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                  >({{ lang }})</span
+                >
+              </div>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  (click)="moveTitleUp(i)"
+                  [disabled]="i === 0"
+                  class="h-7 w-7 rounded-md border border-light-border dark:border-dark-border text-light-font dark:text-dark-font disabled:opacity-40 disabled:cursor-not-allowed hover:bg-light-hover dark:hover:bg-dark-hover"
+                  [attr.aria-label]="'Move ' + titleLanguageLabel(lang) + ' up'"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  (click)="moveTitleDown(i)"
+                  [disabled]="i === titleOrder().length - 1"
+                  class="h-7 w-7 rounded-md border border-light-border dark:border-dark-border text-light-font dark:text-dark-font disabled:opacity-40 disabled:cursor-not-allowed hover:bg-light-hover dark:hover:bg-dark-hover"
+                  [attr.aria-label]="'Move ' + titleLanguageLabel(lang) + ' down'"
+                >
+                  ↓
+                </button>
+              </div>
+            </li>
+          }
+        </ol>
+      </div>
+
+      <h2 class="settings-heading">Anime Suggestions</h2>
+      <div class="settings-card">
+        <div class="px-4 py-3 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+          <p class="m-0">
+            <a
+              href="https://anilist.co"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-light-font dark:text-dark-font underline underline-offset-2 hover:no-underline"
+              >AniList</a
+            >
+            &amp;
+            <a
+              href="https://jikan.moe"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-light-font dark:text-dark-font underline underline-offset-2 hover:no-underline"
+              >Jikan</a
+            >
+            (<a
+              href="https://myanimelist.net"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline underline-offset-2 hover:no-underline"
+              >MyAnimeList</a
+            >) — public APIs, no setup required.
+          </p>
+          <p class="mt-1.5 mb-0">
+            TV / Movie / OVA / ONA · SFW by default (toggle in Suggestion Providers) ·
+            <a
+              href="https://anilist.gitbook.io/anilist-apiv2-docs/docs/guide/rate-limiting"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline underline-offset-2 hover:no-underline"
+              >AniList limits</a
+            >
+            ·
+            <a
+              href="https://docs.api.jikan.moe/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline underline-offset-2 hover:no-underline"
+              >Jikan docs</a
+            >
+            (3 req/s)
+          </p>
+          <p class="mt-1.5 mb-0 text-xs text-light-font-muted dark:text-dark-font-muted">
+            Not endorsed by AniList or MyAnimeList / Jikan.
+          </p>
+        </div>
       </div>
 
       <app-discussion-settings />
 
-      <div class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-6 rounded-lg mb-6">
-        <h2 class="text-xl mt-0 mb-4 text-light-font-secondary dark:text-dark-font-secondary">
-          Data Management
-        </h2>
+      <h2 class="settings-heading">Data Management</h2>
+      <div class="settings-card">
         <app-conflict-recovery
+          class="block px-4 empty:hidden"
           [disabled]="importInProgress()"
           (recovered)="errorMessage.set(null)"
         />
-        <div class="mb-4 last:mb-0">
-          <button
-            (click)="exportData()"
-            class="px-6 py-3 border-none rounded cursor-pointer text-base font-medium mr-4 bg-accent-success text-white hover:bg-accent-success-hover"
-          >
-            Export Data
-          </button>
-          <p class="mt-2 mb-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+        <div class="settings-row">
+          <p class="m-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
             Download your current watch list and available poster images as a JSON file. Unavailable
             posters are listed in the export; metadata can be recovered even without images.
           </p>
+          <button
+            (click)="exportData()"
+            class="h-8 px-3 shrink-0 rounded-md cursor-pointer text-sm font-medium border border-light-border dark:border-dark-border text-light-font dark:text-dark-font hover:bg-light-hover dark:hover:bg-dark-hover"
+          >
+            Export Data
+          </button>
         </div>
-        <div class="mb-4 last:mb-0">
-          <div>
+        <div class="px-4 py-3">
+          <div class="flex items-center justify-between gap-6">
+            <p class="m-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+              Replace all data with imported JSON file
+            </p>
             <button
               type="button"
               (click)="fileInput.click()"
               [disabled]="importInProgress()"
-              class="px-6 py-3 border-none rounded cursor-pointer text-base font-medium mr-4 bg-accent-info text-white hover:bg-accent-info-hover disabled:opacity-40 disabled:cursor-not-allowed"
+              class="h-8 px-3 shrink-0 rounded-md cursor-pointer text-sm font-medium border border-light-border dark:border-dark-border text-light-font dark:text-dark-font hover:bg-light-hover dark:hover:bg-dark-hover disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Import Data
             </button>
@@ -372,29 +368,26 @@ const TITLE_LANGUAGE_LABELS: Record<TitleLanguage, string> = {
               aria-label="Choose JSON file to import"
             />
           </div>
-          <p class="mt-2 mb-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
-            Replace all data with imported JSON file
-          </p>
           @if (pendingImportFile(); as pendingFile) {
             <div
               role="alert"
-              class="mt-4 p-4 rounded border border-error-border-light dark:border-error-border-dark bg-light-bg-secondary dark:bg-dark-bg-secondary"
+              class="mt-3 p-3 rounded-md border border-error-border-light dark:border-error-border-dark bg-error-bg-light dark:bg-error-bg-dark"
             >
               <p class="mt-0 mb-3 text-sm text-light-font dark:text-dark-font">
                 Import "{{ pendingFile.name }}"? This will replace all existing data.
               </p>
-              <div class="flex flex-wrap gap-3">
+              <div class="flex flex-wrap gap-2">
                 <button
                   (click)="confirmImport()"
                   [disabled]="importInProgress() || refreshing()"
-                  class="px-6 py-2 border-none rounded cursor-pointer text-sm font-medium bg-accent-danger text-white hover:bg-accent-danger-hover disabled:opacity-40 disabled:cursor-not-allowed"
+                  class="h-8 px-3 border-none rounded-md cursor-pointer text-sm font-medium bg-accent-danger text-white hover:bg-accent-danger-hover disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Confirm Import
                 </button>
                 <button
                   (click)="cancelImport()"
                   [disabled]="importInProgress()"
-                  class="px-6 py-2 border border-light-border dark:border-dark-border rounded cursor-pointer text-sm font-medium bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-40 disabled:cursor-not-allowed"
+                  class="h-8 px-3 rounded-md cursor-pointer text-sm font-medium border border-light-border dark:border-dark-border text-light-font dark:text-dark-font hover:bg-light-hover dark:hover:bg-dark-hover disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
@@ -405,43 +398,33 @@ const TITLE_LANGUAGE_LABELS: Record<TitleLanguage, string> = {
       </div>
 
       @if (errorMessage()) {
-        <div class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-6 rounded-lg mb-6">
-          <div
-            role="alert"
-            class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark p-4 rounded border border-error-border-light dark:border-error-border-dark"
-          >
-            {{ errorMessage() }}
-          </div>
+        <div
+          role="alert"
+          class="mt-4 bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark px-4 py-3 text-sm rounded-lg border border-error-border-light dark:border-error-border-dark"
+        >
+          {{ errorMessage() }}
         </div>
       }
 
       @if (successMessage()) {
-        <div class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-6 rounded-lg mb-6">
-          <div
-            class="bg-success-bg-light dark:bg-success-bg-dark text-success-text-light dark:text-success-text-dark p-4 rounded border border-success-border-light dark:border-success-border-dark"
-          >
-            {{ successMessage() }}
-          </div>
+        <div
+          class="mt-4 bg-success-bg-light dark:bg-success-bg-dark text-success-text-light dark:text-success-text-dark px-4 py-3 text-sm rounded-lg border border-success-border-light dark:border-success-border-dark"
+        >
+          {{ successMessage() }}
         </div>
       }
 
       @if (recoveryBackups().length > 0) {
-        <div class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-6 rounded-lg mb-6">
-          <h2 class="text-xl mt-0 mb-4 text-light-font-secondary dark:text-dark-font-secondary">
-            Recovery Backups
-          </h2>
+        <h2 class="settings-heading">Recovery Backups</h2>
+        <div class="settings-card">
           @for (backup of recoveryBackups(); track backup.key) {
-            <div
-              class="flex items-center justify-between mb-3 last:mb-0 p-3 rounded bg-light-bg-secondary dark:bg-dark-bg-secondary"
-            >
-              <div>
-                <div class="text-sm text-light-font dark:text-dark-font">
-                  {{ backup.timestamp | date: 'medium' }}
-                </div>
+            <div class="settings-row">
+              <div class="text-light-font dark:text-dark-font">
+                {{ backup.timestamp | date: 'medium' }}
               </div>
               <button
                 (click)="exportRecoveryBackup(backup.key)"
-                class="px-4 py-2 border-none rounded cursor-pointer text-sm font-medium bg-accent-secondary text-white hover:bg-accent-secondary-hover"
+                class="h-8 px-3 shrink-0 rounded-md cursor-pointer text-sm font-medium border border-light-border dark:border-dark-border text-light-font dark:text-dark-font hover:bg-light-hover dark:hover:bg-dark-hover"
               >
                 Download
               </button>
@@ -450,29 +433,29 @@ const TITLE_LANGUAGE_LABELS: Record<TitleLanguage, string> = {
         </div>
       }
 
-      <div class="bg-light-bg-tertiary dark:bg-dark-bg-tertiary p-6 rounded-lg">
-        <h2 class="text-xl mt-0 mb-4 text-light-font-secondary dark:text-dark-font-secondary">
-          About
-        </h2>
-        <p class="text-sm text-light-font-secondary dark:text-dark-font-secondary">
-          Watch List v{{ environment.appVersion }}
-          @if (isHashLinkable) {
-            (<a
-              [href]="'https://github.com/CodeWithMa/watch-list/commit/' + environment.commitHash"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline hover:no-underline"
-              >{{ shortHash }}</a
-            >)
-          } @else {
-            ({{ shortHash }})
-          }
-          — Built
-          @if (environment.buildDate !== 'unknown') {
-            {{ environment.buildDate | date: 'medium' }}
-          } @else {
-            unknown
-          }
+      <h2 class="settings-heading">About</h2>
+      <div class="settings-card">
+        <p class="settings-row m-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
+          <span>
+            Watch List v{{ environment.appVersion }}
+            @if (isHashLinkable) {
+              (<a
+                [href]="'https://github.com/CodeWithMa/watch-list/commit/' + environment.commitHash"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="underline hover:no-underline"
+                >{{ shortHash }}</a
+              >)
+            } @else {
+              ({{ shortHash }})
+            }
+            — Built
+            @if (environment.buildDate !== 'unknown') {
+              {{ environment.buildDate | date: 'medium' }}
+            } @else {
+              unknown
+            }
+          </span>
         </p>
       </div>
     </div>

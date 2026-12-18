@@ -12,9 +12,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
   selector: 'app-item-card',
   imports: [RouterLink, TimeAgoComponent],
   template: `
-    <div
-      class="border border-light-border dark:border-dark-border rounded-lg bg-light-bg-secondary dark:bg-dark-bg-secondary shadow-light dark:shadow-dark overflow-hidden"
-    >
+    <div class="card overflow-hidden">
       <div [class]="'h-1 ' + statusColorClass()"></div>
       <div class="relative">
         <a [routerLink]="['/items', item().id]">
@@ -29,7 +27,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
             <img
               [src]="placeholderUrl()"
               [alt]="item().title + ' placeholder poster'"
-              class="w-full aspect-[2/3] object-cover"
+              class="w-full aspect-[2/3] object-cover poster-placeholder"
             />
           }
         </a>
@@ -45,7 +43,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
         }
         @if (item().progress; as progress) {
           <span
-            class="absolute top-0 right-0 px-2 py-1 text-xs font-medium bg-black/60 text-white backdrop-blur-sm"
+            class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-xs font-medium bg-black/60 text-white backdrop-blur-sm"
           >
             S{{ progress.season }}E{{ progress.episode }}
           </span>
@@ -59,8 +57,8 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
         ></div>
       </div>
 
-      <div class="p-3">
-        <h3 class="m-0 text-sm font-medium truncate">
+      <div class="px-3 py-2.5">
+        <h3 class="m-0 text-[13px] font-medium truncate">
           <a
             [routerLink]="['/items', item().id]"
             class="no-underline text-light-font dark:text-dark-font hover:text-accent-primary"
@@ -68,7 +66,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
           >
         </h3>
 
-        <div class="mt-1.5 text-xs text-light-font-secondary dark:text-dark-font-secondary">
+        <div class="mt-1 text-[12px] text-light-font-secondary dark:text-dark-font-secondary">
           <app-time-ago [date]="lastWatchedDate()" />
         </div>
       </div>

@@ -15,15 +15,15 @@ import { WatchActionNoticeService } from './watch-action-notice.service';
   template: `
     @if (notices.notice(); as notice) {
       <div
-        class="relative overflow-hidden pointer-events-auto flex w-full max-w-xl items-center gap-2 rounded-lg pl-4 pr-1 py-1 shadow-lg bg-light-font text-light-bg-secondary dark:bg-dark-font dark:text-dark-bg-primary"
+        class="relative overflow-hidden pointer-events-auto flex w-full max-w-xl items-center gap-2 rounded-lg pl-4 pr-1 py-1 shadow-lg bg-light-font text-light-bg-secondary dark:bg-dark-bg-secondary dark:text-dark-font dark:border dark:border-dark-border"
       >
-        <p class="m-0 flex-1 min-w-0 py-2 text-sm line-clamp-2">{{ notice.message }}</p>
+        <p class="m-0 flex-1 min-w-0 py-1.5 text-sm line-clamp-2">{{ notice.message }}</p>
         @if (notice.change) {
           <button
             type="button"
             (click)="undo()"
             [disabled]="notices.undoing()"
-            class="shrink-0 min-h-9 max-md:min-h-11 px-3 rounded-md border border-current/35 text-sm font-semibold cursor-pointer hover:bg-current/10 focus-visible:outline-current disabled:opacity-50"
+            class="shrink-0 min-h-8 max-md:min-h-11 px-3 rounded-md border border-current/35 text-sm font-semibold cursor-pointer hover:bg-current/10 focus-visible:outline-current disabled:opacity-50"
           >
             Undo
           </button>
@@ -32,7 +32,7 @@ import { WatchActionNoticeService } from './watch-action-notice.service';
           type="button"
           (click)="dismiss()"
           aria-label="Dismiss message"
-          class="shrink-0 size-11 rounded-md text-lg leading-none cursor-pointer hover:bg-current/10 focus-visible:outline-current"
+          class="shrink-0 size-8 rounded-md text-base leading-none cursor-pointer hover:bg-current/10 focus-visible:outline-current"
         >
           <span aria-hidden="true">×</span>
         </button>
