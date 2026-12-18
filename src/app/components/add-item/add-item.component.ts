@@ -28,7 +28,7 @@ interface SelectedSuggestionRef {
   imports: [ItemFormComponent, SearchProviderSelectComponent, ConflictRecoveryComponent],
   template: `
     <div>
-      <h1 class="text-2xl mb-8 text-light-font dark:text-dark-font">Add New Item</h1>
+      <h1 class="page-title mb-6">Add New Item</h1>
       <app-conflict-recovery [disabled]="mutation.busy()" (recovered)="mutation.error.set(null)" />
 
       <app-item-form

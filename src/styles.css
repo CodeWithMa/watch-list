@@ -124,11 +124,43 @@
   }
 
   .form-control {
-    @apply w-full px-3 py-2 border border-light-border dark:border-dark-border rounded-md text-base box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
+    @apply w-full px-2.5 py-1.5 border border-light-border dark:border-dark-border rounded-md text-sm box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
   }
 
   .form-control-sm {
-    @apply w-full px-2.5 py-1.5 border border-light-border dark:border-dark-border rounded-md text-base box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
+    @apply w-full px-2 py-1 border border-light-border dark:border-dark-border rounded-md text-sm box-border bg-light-bg-primary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font focus:outline-none focus:border-accent-primary;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md cursor-pointer text-sm font-medium no-underline border border-light-border dark:border-dark-border text-light-font dark:text-dark-font transition-colors duration-150 hover:bg-light-hover dark:hover:bg-dark-hover disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+
+  .btn-sm {
+    @apply h-7 px-2.5;
+  }
+
+  .btn-primary {
+    @apply border-transparent bg-accent-primary text-white hover:bg-accent-primary-hover dark:border-transparent dark:text-white dark:hover:bg-accent-primary-hover;
+  }
+
+  .btn-danger {
+    @apply border-transparent bg-accent-danger text-white hover:bg-accent-danger-hover dark:border-transparent dark:text-white dark:hover:bg-accent-danger-hover;
+  }
+
+  .page-title {
+    @apply m-0 text-xl font-semibold text-light-font dark:text-dark-font;
+  }
+
+  .section-title {
+    @apply m-0 mb-3 text-base font-medium text-light-font dark:text-dark-font;
+  }
+
+  .card {
+    @apply rounded-lg border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary;
+  }
+
+  .poster-placeholder {
+    @apply invert opacity-60 dark:invert-0;
   }
 
   .settings-heading {
@@ -144,12 +176,12 @@
   }
 
   .search-input-group {
-    --search-control-size: 2.5rem;
+    --search-control-size: 2.25rem;
     @apply flex items-stretch;
   }
 
   .search-input-group-sm {
-    --search-control-size: 2.25rem;
+    --search-control-size: 2rem;
   }
 
   .search-input-group > input {
@@ -170,6 +202,14 @@
 }
 
 @layer utilities {
+  .chip-group > button {
+    @apply h-7 px-2.5 py-0 rounded-md text-sm font-normal shadow-none;
+  }
+
+  .chip-group > button.bg-light-bg-tertiary {
+    @apply bg-light-hover dark:bg-dark-hover;
+  }
+
   .search-input-group:has(> input:focus) > app-search-provider-select > button {
     @apply border-y-accent-primary border-l-accent-primary;
   }

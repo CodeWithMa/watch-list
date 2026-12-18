@@ -18,17 +18,17 @@ import { SearchProviderSelectComponent } from '../search-provider-select/search-
           <img
             [src]="posterPreviewUrl()"
             alt="Poster preview"
-            class="w-32 aspect-[2/3] object-cover rounded border border-light-border dark:border-dark-border"
+            class="w-28 aspect-[2/3] object-cover rounded-md border border-light-border dark:border-dark-border"
           />
         } @else {
           <img
             [src]="posterPlaceholderUrl()"
             alt="No poster"
-            class="w-32 aspect-[2/3] object-cover rounded border border-light-border dark:border-dark-border"
+            class="w-28 aspect-[2/3] object-cover rounded-md border border-light-border dark:border-dark-border poster-placeholder"
           />
         }
       </div>
-      <div class="flex-1 flex flex-col gap-3 min-w-0">
+      <div class="flex-1 flex flex-col gap-2 min-w-0">
         @if (showPosterSearch()) {
           <div>
             <div class="search-input-group search-input-group-sm">
@@ -55,7 +55,7 @@ import { SearchProviderSelectComponent } from '../search-provider-select/search-
               <div class="mt-1 text-xs text-accent-secondary">{{ posterSuggestionsError() }}</div>
             } @else if (posterSuggestions().length > 0) {
               <div
-                class="mt-1 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary max-h-48 overflow-y-auto"
+                class="mt-1 border border-light-border dark:border-dark-border rounded-lg bg-light-bg-secondary dark:bg-dark-bg-secondary max-h-48 overflow-y-auto"
               >
                 @for (
                   suggestion of posterSuggestions();
@@ -88,19 +88,9 @@ import { SearchProviderSelectComponent } from '../search-provider-select/search-
           </div>
         }
         @if (posterId()) {
-          <button
-            type="button"
-            (click)="clearPoster()"
-            class="self-start px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer hover:bg-light-hover dark:hover:bg-dark-hover text-sm"
-          >
-            Clear poster
-          </button>
+          <button type="button" (click)="clearPoster()" class="btn self-start">Clear poster</button>
         }
-        <button
-          type="button"
-          (click)="posterInput.click()"
-          class="self-start px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer hover:bg-light-hover dark:hover:bg-dark-hover text-sm"
-        >
+        <button type="button" (click)="posterInput.click()" class="btn self-start">
           Upload image
         </button>
         <input
@@ -121,11 +111,7 @@ import { SearchProviderSelectComponent } from '../search-provider-select/search-
           <div class="text-xs text-accent-danger">{{ posterError() }}</div>
         }
         @if (!showPosterSearch()) {
-          <button
-            type="button"
-            (click)="openPosterSearch()"
-            class="self-start px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer hover:bg-light-hover dark:hover:bg-dark-hover text-sm"
-          >
+          <button type="button" (click)="openPosterSearch()" class="btn self-start">
             Search for poster
           </button>
         }

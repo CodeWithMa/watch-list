@@ -37,25 +37,22 @@ type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
     <div>
       <app-conflict-recovery [disabled]="actions.busy()" (recovered)="actions.error.set(null)" />
       @if (item(); as currentItem) {
-        <div class="flex items-center justify-between mb-6">
-          <h1 class="m-0">{{ currentItem.title }}</h1>
+        <div class="flex items-center justify-between mb-5">
+          <h1 class="page-title">{{ currentItem.title }}</h1>
           <div class="flex gap-2">
-            <a
-              [routerLink]="['/items', currentItem.id, 'edit']"
-              class="px-6 py-3 bg-accent-primary text-white no-underline rounded font-medium hover:bg-accent-primary-hover"
+            <a [routerLink]="['/items', currentItem.id, 'edit']" class="btn btn-primary"
               >Edit Item</a
             >
           </div>
         </div>
 
-        <div
-          class="border border-light-border dark:border-dark-border rounded-lg bg-light-bg-secondary dark:bg-dark-bg-secondary p-6 mb-6"
-        >
+        <div class="card p-5 mb-6">
           <div class="flex flex-col gap-6 sm:flex-row">
             <img
               [src]="posterUrl()"
               [alt]="currentItem.title + ' poster'"
-              class="w-full max-w-[180px] aspect-[2/3] object-cover rounded"
+              class="w-full max-w-[140px] aspect-[2/3] object-cover rounded-md"
+              [class.poster-placeholder]="!currentItem.posterId"
             />
 
             <dl class="grid grid-cols-1 gap-4 flex-1 m-0 sm:grid-cols-2">
@@ -100,9 +97,9 @@ type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
         </div>
 
         <section class="mb-6">
-          <h2 class="text-xl mb-3">Quick Actions</h2>
+          <h2 class="section-title">Quick Actions</h2>
           @if (deferralUntil(); as until) {
-            <div class="mb-4 p-4 border border-light-border dark:border-dark-border rounded">
+            <div class="mb-4 p-3 border border-light-border dark:border-dark-border rounded-lg">
               <p class="text-sm mb-2">
                 Availability deferred until {{ until | date: 'short' }} (local time).
               </p>
@@ -110,7 +107,7 @@ type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
                 type="button"
                 (click)="clearDeferral()"
                 [disabled]="actions.busy()"
-                class="px-4 py-2 border border-light-border dark:border-dark-border rounded bg-light-bg-primary dark:bg-dark-bg-primary text-light-font dark:text-dark-font cursor-pointer hover:border-accent-primary disabled:opacity-50"
+                class="btn"
               >
                 Clear deferral
               </button>
@@ -122,7 +119,7 @@ type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
                 type="button"
                 (click)="runAction(action.action)"
                 [disabled]="actions.busy()"
-                class="px-4 py-2 border border-light-border dark:border-dark-border rounded bg-light-bg-primary dark:bg-dark-bg-primary text-light-font dark:text-dark-font cursor-pointer hover:border-accent-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn"
               >
                 {{ action.label }}
               </button>
@@ -132,7 +129,7 @@ type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
                 type="button"
                 (click)="changeReleaseDelay(1)"
                 [disabled]="actions.busy() || !canSnooze()"
-                class="px-4 py-2 border border-light-border dark:border-dark-border rounded bg-light-bg-primary dark:bg-dark-bg-primary text-light-font dark:text-dark-font cursor-pointer hover:border-accent-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn"
               >
                 Snooze 1 week
               </button>
@@ -141,7 +138,7 @@ type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
                   type="button"
                   (click)="changeReleaseDelay(-1)"
                   [disabled]="actions.busy()"
-                  class="px-4 py-2 border border-light-border dark:border-dark-border rounded bg-light-bg-primary dark:bg-dark-bg-primary text-light-font dark:text-dark-font cursor-pointer hover:border-accent-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn"
                 >
                   Remove 1 week delay
                 </button>
@@ -159,19 +156,15 @@ type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
         </section>
 
         <section>
-          <h2 class="text-xl mb-3">Watch History</h2>
+          <h2 class="section-title">Watch History</h2>
           @if (watchHistory().length === 0) {
-            <p
-              class="p-8 text-center bg-light-bg-secondary dark:bg-dark-bg-secondary rounded-lg border border-light-border dark:border-dark-border"
-            >
+            <p class="card p-6 text-center text-light-font-secondary dark:text-dark-font-secondary">
               No watch history yet.
             </p>
           } @else {
             <ol class="space-y-2 list-none p-0 m-0">
               @for (entry of watchHistory(); track $index) {
-                <li
-                  class="flex flex-wrap items-center gap-4 px-5 py-3 bg-light-bg-secondary dark:bg-dark-bg-secondary rounded-lg border border-light-border dark:border-dark-border"
-                >
+                <li class="card flex flex-wrap items-center gap-3 px-4 py-2.5">
                   <span>{{ entry.date | date: 'medium' }}</span>
                   @if (entry.season) {
                     <span
@@ -191,7 +184,7 @@ type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
         </section>
       } @else {
         <div class="text-center px-8 py-16">
-          <h2 class="mb-4">Item not found</h2>
+          <h2 class="section-title">Item not found</h2>
           <a [routerLink]="['/items']">Back to Items</a>
         </div>
       }

@@ -11,13 +11,17 @@ import {
   selector: 'app-season-editor',
   imports: [FormsModule],
   template: `
-    <div class="border-t border-light-border dark:border-dark-border pt-6 mt-6">
-      <div class="mb-6">
-        <h3 class="mb-4 font-medium text-light-font dark:text-dark-font">Seasons</h3>
+    <div class="border-t border-light-border dark:border-dark-border pt-4 mt-4">
+      <div class="mb-4">
+        <h3 class="m-0 mb-3 text-sm font-medium text-light-font dark:text-dark-font">Seasons</h3>
         @for (season of seasons(); track season.seasonNumber; let i = $index) {
-          <div class="grid grid-cols-1 md:grid-cols-[1fr_1fr_1fr_auto] gap-2 mb-4 items-end">
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_1fr_1fr_auto] gap-2 mb-3 items-end">
             <div class="flex-1">
-              <label for="seasonNumber{{ i }}" class="block mb-1 text-sm">Season</label>
+              <label
+                for="seasonNumber{{ i }}"
+                class="block mb-1 text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                >Season</label
+              >
               <input
                 type="number"
                 id="seasonNumber{{ i }}"
@@ -29,7 +33,11 @@ import {
               />
             </div>
             <div class="flex-1">
-              <label for="seasonEpisodes{{ i }}" class="block mb-1 text-sm">Episodes</label>
+              <label
+                for="seasonEpisodes{{ i }}"
+                class="block mb-1 text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                >Episodes</label
+              >
               <input
                 type="number"
                 id="seasonEpisodes{{ i }}"
@@ -41,7 +49,9 @@ import {
               />
             </div>
             <div class="flex-1">
-              <label for="seasonFirstAirDate{{ i }}" class="block mb-1 text-sm"
+              <label
+                for="seasonFirstAirDate{{ i }}"
+                class="block mb-1 text-sm text-light-font-secondary dark:text-dark-font-secondary"
                 >First episode air date</label
               >
               <input
@@ -53,22 +63,12 @@ import {
                 class="form-control-sm"
               />
             </div>
-            <button
-              type="button"
-              (click)="removeSeason(i)"
-              class="px-3 py-2 bg-accent-danger text-white border-none rounded cursor-pointer text-sm hover:bg-accent-danger-hover"
-            >
+            <button type="button" (click)="removeSeason(i)" class="btn text-accent-danger">
               Remove
             </button>
           </div>
         }
-        <button
-          type="button"
-          (click)="addSeason()"
-          class="px-4 py-2 bg-accent-secondary text-white border-none rounded cursor-pointer text-sm hover:bg-accent-secondary-hover"
-        >
-          Add Season
-        </button>
+        <button type="button" (click)="addSeason()" class="btn">Add Season</button>
       </div>
     </div>
   `,

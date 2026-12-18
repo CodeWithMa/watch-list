@@ -31,15 +31,15 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
   imports: [FormsModule, RouterLink, ItemCardComponent],
   template: `
     <div>
-      <div class="flex justify-between items-center mb-8 gap-4 flex-wrap">
-        <h1 class="text-2xl m-0 text-light-font dark:text-dark-font">All Items</h1>
-        <div class="flex gap-4 flex-wrap items-center">
-          <div class="flex items-center gap-2">
+      <div class="flex justify-between items-center mb-5 gap-3 flex-wrap">
+        <h1 class="page-title">All Items</h1>
+        <div class="flex gap-2 flex-wrap items-center">
+          <div class="flex items-center gap-1">
             <select
               [ngModel]="sortField()"
               (ngModelChange)="setSortField($event)"
               aria-label="Sort by"
-              class="px-4 py-2 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font"
+              class="form-control w-auto"
             >
               @for (field of sortFields; track field) {
                 <option [value]="field">{{ sortFieldLabels[field] }}</option>
@@ -50,13 +50,13 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
               (click)="toggleSortDirection()"
               [attr.aria-label]="'Sort direction: ' + sortDirectionLabels[sortDirection()]"
               [attr.title]="sortDirectionLabels[sortDirection()]"
-              class="px-3 py-2 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary flex items-center justify-center"
+              class="btn w-8 px-0"
             >
               @if (sortDirection() === 'desc') {
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="20"
-                  height="20"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -71,8 +71,8 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
               } @else {
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="20"
-                  height="20"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -90,7 +90,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
           <select
             [ngModel]="groupFilter()"
             (ngModelChange)="groupFilter.set($event)"
-            class="px-4 py-2 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font"
+            class="form-control w-auto"
           >
             <option value="">All Groups</option>
             @for (group of groups(); track group.id) {
@@ -102,18 +102,14 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
             placeholder="Search by name..."
             [ngModel]="searchFilter()"
             (ngModelChange)="searchFilter.set($event)"
-            class="px-4 py-2 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font w-64"
+            class="form-control w-56"
           />
-          <a
-            [routerLink]="['/items/add']"
-            class="px-6 py-3 bg-accent-primary text-white no-underline rounded font-medium hover:bg-accent-primary-hover"
-            >Add Item</a
-          >
+          <a [routerLink]="['/items/add']" class="btn btn-primary">Add Item</a>
         </div>
       </div>
 
-      <div class="flex flex-col gap-2 mb-4">
-        <div class="flex flex-wrap gap-2">
+      <div class="flex flex-col gap-2 mb-5">
+        <div class="chip-group flex flex-wrap gap-1.5">
           <button
             type="button"
             (click)="statusFilter.set('all')"
@@ -131,7 +127,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
             </button>
           }
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="chip-group flex flex-wrap gap-1.5">
           <button
             type="button"
             (click)="typeFilter.set('all')"

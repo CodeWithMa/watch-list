@@ -22,16 +22,16 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
     <div>
       <app-conflict-recovery [disabled]="mutation.busy()" (recovered)="mutation.error.set(null)" />
       @if (itemSnapshot()) {
-        <div class="border border-light-border dark:border-dark-border rounded-lg p-6">
-          <div class="flex justify-between items-center mb-6">
-            <h2 class="mt-0">Edit Item</h2>
+        <div>
+          <div class="flex justify-between items-center mb-5">
+            <h2 class="page-title">Edit Item</h2>
             <div class="flex gap-2">
               @if (!confirmDelete()) {
                 <button
                   type="button"
                   [disabled]="mutation.busy()"
                   (click)="confirmDelete.set(true)"
-                  class="px-6 py-3 border border-accent-danger rounded bg-transparent text-accent-danger cursor-pointer hover:bg-accent-danger hover:text-white"
+                  class="btn text-accent-danger"
                 >
                   Delete
                 </button>
@@ -40,7 +40,7 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
                   type="button"
                   [disabled]="mutation.busy()"
                   (click)="deleteItem()"
-                  class="px-6 py-3 border border-accent-danger rounded bg-accent-danger text-white cursor-pointer hover:bg-accent-danger-hover animate-pulse"
+                  class="btn btn-danger animate-pulse"
                 >
                   Confirm Delete?
                 </button>
@@ -48,7 +48,7 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
                   type="button"
                   [disabled]="mutation.busy()"
                   (click)="cancelDelete()"
-                  class="px-6 py-3 bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font border border-light-border dark:border-dark-border rounded cursor-pointer"
+                  class="btn"
                 >
                   Cancel
                 </button>
@@ -75,7 +75,7 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
         </div>
       } @else {
         <div class="text-center px-8 py-16">
-          <h2 class="mb-4">Item not found</h2>
+          <h2 class="section-title">Item not found</h2>
           <a [routerLink]="['/items']">Back to Items</a>
         </div>
       }
