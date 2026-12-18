@@ -32,3 +32,7 @@ export function getMostRecentWatchDate(item: Item): string {
   }
   return item.createdAt;
 }
+
+export function formatEpisode({ season, episode }: { season?: number; episode?: number }) {
+  return `S${season}E${episode}`;
+}

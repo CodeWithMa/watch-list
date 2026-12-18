@@ -103,7 +103,11 @@
   </div>
 }
 
-<main class="min-h-[calc(100vh-80px)] bg-light-bg-primary dark:bg-dark-bg-primary">
+<main
+  id="main-content"
+  tabindex="-1"
+  class="min-h-[calc(100vh-80px)] bg-light-bg-primary dark:bg-dark-bg-primary"
+>
   <div class="page-container">
     @if (compatibilityError(); as error) {
       <section
@@ -168,3 +172,4 @@
     }
   </div>
 </main>
+<app-watch-action-notice />
