@@ -30,7 +30,7 @@ import { WatchActionNoticeService } from './watch-action-notice.service';
         }
         <button
           type="button"
-          (click)="notices.dismiss()"
+          (click)="dismiss()"
           aria-label="Dismiss message"
           class="shrink-0 size-11 rounded-md text-lg leading-none cursor-pointer hover:bg-current/10 focus-visible:outline-current"
         >
@@ -81,6 +81,11 @@ export class WatchActionNoticeComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  protected dismiss() {
+    this.document.getElementById('main-content')?.focus();
+    this.notices.dismiss();
   }
 
   protected contains(target: EventTarget | null) {
