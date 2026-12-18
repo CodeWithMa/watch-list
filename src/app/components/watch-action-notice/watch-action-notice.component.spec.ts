@@ -208,6 +208,17 @@ describe('Watch action acknowledgment and undo', () => {
       expect(visibleAfter(10_000)).toBe(false);
     });
 
+    it('lets the next notice expire after a keyboard Dismiss removes the focused button', async () => {
+      const { dismissButton, homeButton, settled, notice, noticeRoot } = await shown();
+      dismissButton().focus();
+      dismissButton().click();
+      homeButton('Resume')!.click();
+      await settled('Severance resumed');
+      vi.advanceTimersByTime(10_000);
+      notice.detectChanges();
+      expect(noticeRoot.textContent).not.toContain('Severance resumed');
+    });
+
     it('stays while focus moves between its buttons', async () => {
       const { undoButton, dismissButton, visibleAfter } = await shown();
       undoButton()!.focus();
