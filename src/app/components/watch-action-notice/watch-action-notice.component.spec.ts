@@ -7,7 +7,6 @@ import { StorageService } from '../../services/storage.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { HomeComponent } from '../home/home.component';
 import { WatchActionNoticeComponent } from './watch-action-notice.component';
-import { WatchActionNoticeService } from './watch-action-notice.service';
 
 describe('Watch action acknowledgment and undo', () => {
   afterEach(() => {
@@ -122,33 +121,90 @@ describe('Watch action acknowledgment and undo', () => {
     expect(storage.getData().items['series'].status).toBe('dropped');
   });
 
-  it('reports a failed undo and leaves the change in place', async () => {
+  it('reports a failed undo, leaves the change in place, and keeps Undo for a retry', async () => {
     const { storage, homeButton, undoButton, settled } = await setup();
     homeButton('Pause')!.click();
     await settled('Severance paused');
-    vi.spyOn(TestBed.inject(WatchListService), 'revertWatchChange').mockRejectedValue(
+    vi.spyOn(TestBed.inject(WatchListService), 'revertWatchChange').mockRejectedValueOnce(
       new Error('write failed'),
     );
     undoButton()!.click();
     await settled('Could not undo that action. Please try again.');
     expect(storage.getData().items['series'].status).toBe('paused');
+    undoButton()!.click();
+    await settled('Undone: Severance paused');
+    expect(storage.getData().items['series'].status).toBe('in-progress');
   });
 
-  it('expires after a while but stays while hovered or focused', async () => {
-    const { noticeRoot, notice, homeButton, settled } = await setup();
-    homeButton('Pause')!.click();
-    await settled('Severance paused');
+  it('moves focus to the main content when Undo is pressed from the keyboard', async () => {
+    const main = document.body.appendChild(document.createElement('main'));
+    main.id = 'main-content';
+    main.tabIndex = -1;
+    try {
+      const { homeButton, undoButton, settled, notice } = await setup();
+      homeButton('Pause')!.click();
+      await settled('Severance paused');
+      undoButton()!.focus();
+      undoButton()!.click();
+      await settled('Undone:');
+      await notice.whenStable();
+      expect(document.activeElement).toBe(main);
+    } finally {
+      main.remove();
+    }
+  });
 
-    vi.useFakeTimers();
-    const notices = TestBed.inject(WatchActionNoticeService);
-    notices.pause();
-    vi.advanceTimersByTime(60_000);
-    expect(notices.notice()).not.toBeNull();
-    notices.resume();
-    vi.advanceTimersByTime(10_000);
-    expect(notices.notice()).toBeNull();
-    notice.detectChanges();
-    expect(noticeRoot.textContent).not.toContain('Severance paused');
+  describe('expiry', () => {
+    async function shown() {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const context = await setup();
+      context.homeButton('Pause')!.click();
+      await context.settled('Severance paused');
+      const host = context.noticeRoot;
+      const hover = (inside: boolean) =>
+        host.dispatchEvent(new MouseEvent(inside ? 'mouseenter' : 'mouseleave'));
+      const dismissButton = () =>
+        host.querySelector<HTMLButtonElement>('button[aria-label="Dismiss message"]')!;
+      const visibleAfter = (ms: number) => {
+        vi.advanceTimersByTime(ms);
+        context.notice.detectChanges();
+        return host.textContent!.includes('Severance paused');
+      };
+      return { ...context, hover, dismissButton, visibleAfter };
+    }
+
+    it('expires after ten seconds when left alone', async () => {
+      const { visibleAfter } = await shown();
+      expect(visibleAfter(9_000)).toBe(true);
+      expect(visibleAfter(1_000)).toBe(false);
+    });
+
+    it('stays while focused after the pointer leaves, and expires once focus leaves too', async () => {
+      const { hover, undoButton, visibleAfter } = await shown();
+      hover(true);
+      undoButton()!.focus();
+      hover(false);
+      expect(visibleAfter(60_000)).toBe(true);
+      undoButton()!.blur();
+      expect(visibleAfter(10_000)).toBe(false);
+    });
+
+    it('stays while hovered after focus leaves, and expires once the pointer leaves too', async () => {
+      const { hover, undoButton, visibleAfter } = await shown();
+      undoButton()!.focus();
+      hover(true);
+      undoButton()!.blur();
+      expect(visibleAfter(60_000)).toBe(true);
+      hover(false);
+      expect(visibleAfter(10_000)).toBe(false);
+    });
+
+    it('stays while focus moves between its buttons', async () => {
+      const { undoButton, dismissButton, visibleAfter } = await shown();
+      undoButton()!.focus();
+      dismissButton().focus();
+      expect(visibleAfter(60_000)).toBe(true);
+    });
   });
 
   it('can be dismissed', async () => {

@@ -73,6 +73,15 @@ describe('describeWatchChange', () => {
     );
     expect(describeWatchChange(cleared)).toBe('Severance: availability deferral cleared');
   });
+
+  it('reports a release delay change on a deferred title as a release estimate update', () => {
+    const until = new Date('2026-01-03T10:00:00').toISOString();
+    const delayed = recordWatchChange(
+      series({ availabilityDeferral: { season: 1, episode: 2, until } }),
+      (item) => (item.progress!.seasons[0].snoozeCount = 1),
+    );
+    expect(describeWatchChange(delayed)).toBe('Severance: release estimate updated');
+  });
 });
 
 describe('revertWatchChange', () => {
