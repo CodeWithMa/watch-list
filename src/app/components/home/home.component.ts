@@ -26,7 +26,7 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
   ],
   template: `
     <div>
-      <h1 class="text-2xl mb-8 text-light-font dark:text-dark-font">What should I watch now?</h1>
+      <h1 class="page-title mb-6">What should I watch now?</h1>
       <app-conflict-recovery [disabled]="actions.busy()" (recovered)="actions.error.set(null)" />
       @if (actions.error()) {
         <p role="alert" class="mb-4 text-sm text-accent-danger">{{ actions.error() }}</p>
@@ -48,9 +48,9 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
       }
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8 justify-items-center">
-        <div class="w-full max-w-[280px] justify-self-center">
+        <div class="w-full max-w-[220px] justify-self-center">
           <h2
-            class="text-center text-sm font-semibold tracking-wide uppercase mb-3 text-light-font-secondary dark:text-dark-font-secondary"
+            class="m-0 mb-3 text-center text-sm font-medium text-light-font-secondary dark:text-dark-font-secondary"
           >
             Next Series
           </h2>
@@ -61,7 +61,7 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                 <button
                   (click)="markItem(nextSeries, 'watched')"
                   [disabled]="actions.busy()"
-                  class="px-3 py-1.5 border border-transparent rounded bg-accent-primary text-white cursor-pointer text-xs font-medium hover:bg-accent-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-sm btn-primary"
                 >
                   Mark Watched
                 </button>
@@ -69,21 +69,21 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                   type="button"
                   (click)="openDeferral()"
                   [disabled]="actions.busy()"
-                  class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded text-xs cursor-pointer disabled:opacity-50"
+                  class="btn btn-sm"
                 >
                   Not available yet
                 </button>
                 <button
                   (click)="markItem(nextSeries, 'paused')"
                   [disabled]="actions.busy()"
-                  class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer text-xs hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-sm"
                 >
                   Pause
                 </button>
                 <button
                   (click)="markItem(nextSeries, 'dropped')"
                   [disabled]="actions.busy()"
-                  class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer text-xs hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-sm"
                 >
                   Drop
                 </button>
@@ -108,9 +108,13 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
             </p>
           }
           @if (deferringItem(); as target) {
-            <div class="mt-4 p-4 border border-light-border dark:border-dark-border rounded">
+            <div class="mt-4 p-3 border border-light-border dark:border-dark-border rounded-lg">
               <p class="text-sm mb-3">Defer {{ target.title }}'s current episode</p>
-              <label for="deferral-hours" class="block text-sm mb-1">Hours</label>
+              <label
+                for="deferral-hours"
+                class="block text-sm mb-1 text-light-font-secondary dark:text-dark-font-secondary"
+                >Hours</label
+              >
               <input
                 #hoursInput
                 id="deferral-hours"
@@ -121,7 +125,7 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                 (input)="deferralHours.set(hoursInput.value)"
                 [disabled]="actions.busy()"
                 aria-describedby="deferral-preview"
-                class="w-full p-2 border border-light-border dark:border-dark-border rounded bg-light-bg-primary dark:bg-dark-bg-primary"
+                class="form-control"
               />
               <p id="deferral-preview" aria-live="polite" class="text-sm my-3">
                 @if (returnDate(); as until) {
@@ -134,7 +138,7 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                 type="button"
                 (click)="confirmDeferral()"
                 [disabled]="actions.busy() || !returnDate()"
-                class="px-3 py-1.5 mr-2 rounded bg-accent-primary text-white text-sm cursor-pointer disabled:opacity-50"
+                class="btn btn-sm btn-primary mr-2"
               >
                 Confirm deferral
               </button>
@@ -142,7 +146,7 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                 type="button"
                 (click)="deferringItem.set(null)"
                 [disabled]="actions.busy()"
-                class="px-3 py-1.5 border rounded text-sm cursor-pointer disabled:opacity-50"
+                class="btn btn-sm"
               >
                 Cancel
               </button>
@@ -150,9 +154,9 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
           }
         </div>
 
-        <div class="w-full max-w-[280px] justify-self-center">
+        <div class="w-full max-w-[220px] justify-self-center">
           <h2
-            class="text-center text-sm font-semibold tracking-wide uppercase mb-3 text-light-font-secondary dark:text-dark-font-secondary"
+            class="m-0 mb-3 text-center text-sm font-medium text-light-font-secondary dark:text-dark-font-secondary"
           >
             Next Movie
           </h2>
@@ -163,21 +167,21 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                 <button
                   (click)="markItem(nextMovie, 'watched')"
                   [disabled]="actions.busy()"
-                  class="px-3 py-1.5 border border-transparent rounded bg-accent-primary text-white cursor-pointer text-xs font-medium hover:bg-accent-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-sm btn-primary"
                 >
                   Mark Watched
                 </button>
                 <button
                   (click)="markItem(nextMovie, 'paused')"
                   [disabled]="actions.busy()"
-                  class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer text-xs hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-sm"
                 >
                   Pause
                 </button>
                 <button
                   (click)="markItem(nextMovie, 'dropped')"
                   [disabled]="actions.busy()"
-                  class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer text-xs hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-sm"
                 >
                   Drop
                 </button>
@@ -197,26 +201,22 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
         </div>
       </div>
 
-      <div class="border-t border-light-border dark:border-dark-border pt-8 mt-8">
-        <h2 class="text-xl mb-4 text-light-font-secondary dark:text-dark-font-secondary">
-          Backlog
-        </h2>
+      <div class="border-t border-light-border dark:border-dark-border pt-6 mt-6">
+        <h2 class="section-title">Backlog</h2>
         @if (backlogItems().length > 0) {
-          <div
-            class="overflow-hidden rounded-lg border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary shadow-light dark:shadow-dark"
-          >
+          <div class="card overflow-hidden">
             @for (item of backlogItems(); track item.id) {
               <div
-                class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between border-b border-light-border dark:border-dark-border last:border-b-0"
+                class="flex flex-col gap-3 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-light-border dark:border-dark-border last:border-b-0"
               >
                 <div class="min-w-0 flex items-center gap-3">
                   <a
                     [routerLink]="['/items', item.id]"
-                    class="truncate no-underline text-base font-medium text-light-font dark:text-dark-font hover:text-accent-primary"
+                    class="truncate no-underline text-sm font-medium text-light-font dark:text-dark-font hover:text-accent-primary"
                     >{{ item.title }}</a
                   >
                   <span
-                    class="shrink-0 rounded-full bg-light-bg-tertiary dark:bg-dark-bg-tertiary px-2 py-1 text-xs capitalize text-light-font-secondary dark:text-dark-font-secondary"
+                    class="shrink-0 rounded-md bg-light-hover dark:bg-dark-hover px-1.5 py-0.5 text-xs capitalize text-light-font-secondary dark:text-dark-font-secondary"
                     >{{ item.type }}</span
                   >
                 </div>
@@ -224,14 +224,14 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                   <button
                     (click)="startBacklogItem(item.id)"
                     [disabled]="actions.busy()"
-                    class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer text-sm hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-sm"
                   >
                     Add to currently watching
                   </button>
                   <button
                     (click)="dropBacklogItem(item.id)"
                     [disabled]="actions.busy()"
-                    class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer text-sm hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-sm"
                   >
                     Drop
                   </button>
@@ -241,31 +241,29 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
           </div>
         } @else {
           <p
-            class="p-8 text-center text-light-font-muted dark:text-dark-font-muted bg-light-bg-primary dark:bg-dark-bg-primary rounded-lg"
+            class="card p-6 text-center text-sm text-light-font-secondary dark:text-dark-font-secondary"
           >
             No items in backlog
           </p>
         }
       </div>
 
-      <div class="border-t border-light-border dark:border-dark-border pt-8 mt-8">
-        <h2 class="text-xl mb-4 text-light-font-secondary dark:text-dark-font-secondary">Paused</h2>
+      <div class="border-t border-light-border dark:border-dark-border pt-6 mt-6">
+        <h2 class="section-title">Paused</h2>
         @if (pausedItems().length > 0) {
-          <div
-            class="overflow-hidden rounded-lg border border-light-border dark:border-dark-border bg-light-bg-secondary dark:bg-dark-bg-secondary shadow-light dark:shadow-dark"
-          >
+          <div class="card overflow-hidden">
             @for (item of pausedItems(); track item.id) {
               <div
-                class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between border-b border-light-border dark:border-dark-border last:border-b-0"
+                class="flex flex-col gap-3 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-light-border dark:border-dark-border last:border-b-0"
               >
                 <div class="min-w-0 flex items-center gap-3">
                   <a
                     [routerLink]="['/items', item.id]"
-                    class="truncate no-underline text-base font-medium text-light-font dark:text-dark-font hover:text-accent-primary"
+                    class="truncate no-underline text-sm font-medium text-light-font dark:text-dark-font hover:text-accent-primary"
                     >{{ item.title }}</a
                   >
                   <span
-                    class="shrink-0 rounded-full bg-light-bg-tertiary dark:bg-dark-bg-tertiary px-2 py-1 text-xs capitalize text-light-font-secondary dark:text-dark-font-secondary"
+                    class="shrink-0 rounded-md bg-light-hover dark:bg-dark-hover px-1.5 py-0.5 text-xs capitalize text-light-font-secondary dark:text-dark-font-secondary"
                     >{{ item.type }}</span
                   >
                 </div>
@@ -273,14 +271,14 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                   <button
                     (click)="resumePausedItem(item.id)"
                     [disabled]="actions.busy()"
-                    class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer text-sm hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-sm"
                   >
                     Resume
                   </button>
                   <button
                     (click)="dropPausedItem(item.id)"
                     [disabled]="actions.busy()"
-                    class="px-3 py-1.5 border border-light-border dark:border-dark-border rounded bg-light-bg-secondary dark:bg-dark-bg-secondary text-light-font dark:text-dark-font cursor-pointer text-sm hover:bg-light-bg-tertiary dark:hover:bg-dark-bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-sm"
                   >
                     Drop
                   </button>
@@ -290,7 +288,7 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
           </div>
         } @else {
           <p
-            class="p-8 text-center text-light-font-muted dark:text-dark-font-muted bg-light-bg-primary dark:bg-dark-bg-primary rounded-lg"
+            class="card p-6 text-center text-sm text-light-font-secondary dark:text-dark-font-secondary"
           >
             No items paused
           </p>

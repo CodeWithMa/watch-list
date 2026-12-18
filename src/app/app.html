@@ -25,13 +25,13 @@
 @if (updateReady()) {
   <div
     role="status"
-    class="bg-success-bg-light dark:bg-success-bg-dark text-success-text-light dark:text-success-text-dark px-8 py-3 border-b border-success-border-light dark:border-success-border-dark flex flex-wrap items-center justify-center gap-3"
+    class="bg-success-bg-light dark:bg-success-bg-dark text-success-text-light dark:text-success-text-dark px-8 py-2 text-sm border-b border-success-border-light dark:border-success-border-dark flex flex-wrap items-center justify-center gap-3"
   >
     <span>A new version of Watch List is available.</span>
     <button
       type="button"
       (click)="reload()"
-      class="px-3 py-1 rounded border border-current font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+      class="h-7 px-2.5 rounded-md border border-current text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       Reload
     </button>
@@ -41,7 +41,7 @@
 @if (inMemorySession()) {
   <div
     role="alert"
-    class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark px-8 py-3 text-center border-b border-error-border-light dark:border-error-border-dark"
+    class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark px-8 py-2 text-sm text-center border-b border-error-border-light dark:border-error-border-dark"
   >
     Persistent storage is unavailable. Changes are only kept in memory and will be lost on reload.
     <a routerLink="/settings" class="underline">Export your session in Settings</a> before
@@ -52,7 +52,7 @@
 }
 
 @if (settingsUnavailable()) {
-  <div role="alert" class="px-8 py-3 text-center">
+  <div role="alert" class="px-8 py-2 text-sm text-center">
     Browser settings storage is unavailable for some preferences or credentials. Changes apply to
     this session, but could not all be read or saved. Previously stored values may return on reload.
     Retry saving when browser storage is available.
@@ -60,7 +60,7 @@
 }
 
 @if (postersUnavailable()) {
-  <div role="alert" class="px-8 py-3 text-center">
+  <div role="alert" class="px-8 py-2 text-sm text-center">
     Some posters are unavailable. Placeholders are shown; collection metadata is still usable.
     Exports identify any omitted posters.
   </div>
@@ -69,7 +69,7 @@
 @if (saveError()) {
   <div
     role="alert"
-    class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark px-8 py-3 text-center border-b border-error-border-light dark:border-error-border-dark"
+    class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark px-8 py-2 text-sm text-center border-b border-error-border-light dark:border-error-border-dark"
   >
     The last operation could not be completed. {{ saveError() }}
   </div>
@@ -84,9 +84,9 @@
     @if (compatibilityError(); as error) {
       <section
         role="alert"
-        class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark p-6 rounded border border-error-border-light dark:border-error-border-dark"
+        class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark p-5 rounded-lg border border-error-border-light dark:border-error-border-dark"
       >
-        <h1 class="text-2xl mb-4">A newer app version is required</h1>
+        <h1 class="text-xl font-semibold mt-0 mb-3">A newer app version is required</h1>
         <p>{{ error.message }}</p>
         <p class="my-4">
           Collection changes are disabled to protect your data and posters. Update Watch List or
@@ -97,7 +97,7 @@
         <button
           type="button"
           (click)="downloadOriginal()"
-          class="px-4 py-2 rounded border border-current font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="h-8 px-3 rounded-md border border-current text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           Download original document
         </button>
@@ -108,9 +108,9 @@
     } @else if (databaseError(); as error) {
       <section
         role="alert"
-        class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark p-6 rounded border border-error-border-light dark:border-error-border-dark"
+        class="bg-error-bg-light dark:bg-error-bg-dark text-error-text-light dark:text-error-text-dark p-5 rounded-lg border border-error-border-light dark:border-error-border-dark"
       >
-        <h1 class="text-2xl mb-4">
+        <h1 class="text-xl font-semibold mt-0 mb-3">
           {{ error.recovery === 'retry' ? 'Cannot open your collection yet' : 'Reload Watch List' }}
         </h1>
         <p>{{ error.message }}</p>
@@ -123,7 +123,7 @@
             type="button"
             (click)="retryStorage()"
             [disabled]="storageLoading()"
-            class="px-4 py-2 rounded border border-current font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+            class="h-8 px-3 rounded-md border border-current text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
           >
             {{ storageLoading() ? 'Retrying…' : 'Retry' }}
           </button>
@@ -131,7 +131,7 @@
           <button
             type="button"
             (click)="reload()"
-            class="px-4 py-2 rounded border border-current font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            class="h-8 px-3 rounded-md border border-current text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             Reload
           </button>
