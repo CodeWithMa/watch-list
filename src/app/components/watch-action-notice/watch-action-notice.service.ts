@@ -28,6 +28,7 @@ export class WatchActionNoticeService {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly holds = new Set<'hover' | 'focus'>();
 
   readonly notice = signal<WatchActionNotice | null>(null);
   readonly undoing = signal(false);
@@ -76,30 +77,32 @@ export class WatchActionNoticeService {
           : 'This title changed after that action, so it can no longer be undone.',
       });
     } catch (error) {
-      this.show({ message: watchActionFailure(error, 'Could not undo that action.') });
+      this.show({ message: watchActionFailure(error, 'Could not undo that action.'), change });
     } finally {
       this.undoing.set(false);
     }
   }
 
   dismiss() {
-    this.pause();
+    clearTimeout(this.timer);
     this.notice.set(null);
   }
 
-  pause() {
-    clearTimeout(this.timer);
+  hold(reason: 'hover' | 'focus', held: boolean) {
+    if (held) this.holds.add(reason);
+    else this.holds.delete(reason);
+    this.restartTimer();
   }
 
-  resume() {
-    this.pause();
-    if (!this.notice()) return;
+  private restartTimer() {
+    clearTimeout(this.timer);
+    if (!this.notice() || this.holds.size) return;
     this.timer = setTimeout(() => this.dismiss(), NOTICE_DURATION_MS);
     this.timerRun.update((run) => run + 1);
   }
 
   private show(notice: WatchActionNotice) {
     this.notice.set(notice);
-    this.resume();
+    this.restartTimer();
   }
 }

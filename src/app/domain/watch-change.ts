@@ -87,14 +87,17 @@ export function describeWatchChange({ title, type, before, after }: WatchChange)
     }
   }
 
-  if (after.availabilityDeferral) {
+  if (
+    keyOrderInsensitiveJson(before.availabilityDeferral) !==
+    keyOrderInsensitiveJson(after.availabilityDeferral)
+  ) {
+    if (!after.availabilityDeferral) return `${title}: availability deferral cleared`;
     const until = new Date(after.availabilityDeferral.until).toLocaleString([], {
       dateStyle: 'short',
       timeStyle: 'short',
     });
     return `${title}: ${formatEpisode(after.availabilityDeferral)} hidden until ${until}`;
   }
-  if (before.availabilityDeferral) return `${title}: availability deferral cleared`;
 
   return `${title}: release estimate updated`;
 }

@@ -199,6 +199,15 @@ describe('Watch action acknowledgment and undo', () => {
       expect(visibleAfter(10_000)).toBe(false);
     });
 
+    it('expires after a keyboard Undo removes the focused button', async () => {
+      const { undoButton, settled, notice, visibleAfter } = await shown();
+      undoButton()!.focus();
+      undoButton()!.click();
+      await settled('Undone: Severance paused');
+      await notice.whenStable();
+      expect(visibleAfter(10_000)).toBe(false);
+    });
+
     it('stays while focus moves between its buttons', async () => {
       const { undoButton, dismissButton, visibleAfter } = await shown();
       undoButton()!.focus();

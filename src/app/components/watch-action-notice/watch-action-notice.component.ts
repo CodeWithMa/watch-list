@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, inject } from '@angular/core';
+import { Component, DOCUMENT, ElementRef, Injector, afterNextRender, inject } from '@angular/core';
 import { WatchActionNoticeService } from './watch-action-notice.service';
 
 @Component({
@@ -7,10 +7,10 @@ import { WatchActionNoticeService } from './watch-action-notice.service';
     class:
       'fixed inset-x-0 bottom-0 z-90 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none print:hidden',
     'aria-live': 'polite',
-    '(mouseenter)': 'notices.pause()',
-    '(mouseleave)': 'notices.resume()',
-    '(focusin)': 'notices.pause()',
-    '(focusout)': 'notices.resume()',
+    '(mouseenter)': 'notices.hold("hover", true)',
+    '(mouseleave)': 'notices.hold("hover", false)',
+    '(focusin)': 'notices.hold("focus", true)',
+    '(focusout)': 'notices.hold("focus", contains($event.relatedTarget))',
   },
   template: `
     @if (notices.notice(); as notice) {
@@ -69,9 +69,22 @@ import { WatchActionNoticeService } from './watch-action-notice.service';
 export class WatchActionNoticeComponent {
   protected readonly notices = inject(WatchActionNoticeService);
   private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+
   protected async undo() {
     await this.notices.undo();
-    if (this.focusWasLost()) this.document.getElementById('main-content')?.focus();
+    afterNextRender(
+      () => {
+        if (this.focusWasLost()) this.document.getElementById('main-content')?.focus();
+        this.notices.hold('focus', this.contains(this.document.activeElement));
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected contains(target: EventTarget | null) {
+    return target instanceof Node && this.host.contains(target);
   }
 
   private focusWasLost() {
