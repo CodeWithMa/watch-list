@@ -67,7 +67,9 @@ export interface ItemFormAutofillPatch {
             <div class="text-accent-danger text-sm mt-1">Title is required</div>
           }
           @if (duplicateTitleHint()) {
-            <div class="text-accent-secondary text-sm mt-1">{{ duplicateTitleHint() }}</div>
+            <div class="text-light-font-secondary dark:text-dark-font-secondary text-sm mt-1">
+              {{ duplicateTitleHint() }}
+            </div>
           }
           @if (showSuggestions()) {
             <div
@@ -80,7 +82,11 @@ export interface ItemFormAutofillPatch {
                   Searching...
                 </div>
               } @else if (suggestionsError()) {
-                <div class="px-3 py-2 text-sm text-accent-secondary">{{ suggestionsError() }}</div>
+                <div
+                  class="px-3 py-2 text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                >
+                  {{ suggestionsError() }}
+                </div>
               } @else if (suggestions().length > 0) {
                 @for (suggestion of suggestions(); track suggestion.source + '-' + suggestion.id) {
                   <button
@@ -268,7 +274,7 @@ export interface ItemFormAutofillPatch {
 
         @if (showDirtyState() && isDirty()) {
           <div
-            class="mb-4 px-3 py-2 rounded-md bg-light-bg-secondary dark:bg-dark-bg-secondary border border-accent-secondary text-accent-secondary text-sm"
+            class="mb-4 px-3 py-2 rounded-md bg-light-bg-secondary dark:bg-dark-bg-secondary border border-accent-secondary text-light-font-secondary dark:text-dark-font-secondary text-sm"
           >
             You have unsaved changes
           </div>

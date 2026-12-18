@@ -52,7 +52,9 @@ import { SearchProviderSelectComponent } from '../search-provider-select/search-
                 Searching...
               </div>
             } @else if (posterSuggestionsError()) {
-              <div class="mt-1 text-xs text-accent-secondary">{{ posterSuggestionsError() }}</div>
+              <div class="mt-1 text-xs text-light-font-secondary dark:text-dark-font-secondary">
+                {{ posterSuggestionsError() }}
+              </div>
             } @else if (posterSuggestions().length > 0) {
               <div
                 class="mt-1 border border-light-border dark:border-dark-border rounded-lg bg-light-bg-secondary dark:bg-dark-bg-secondary max-h-48 overflow-y-auto"
