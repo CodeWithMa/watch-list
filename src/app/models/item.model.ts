@@ -24,6 +24,11 @@ export interface WatchHistoryEntry {
   episode?: number;
 }
 
+export interface StatusChange {
+  status: ItemStatus;
+  date: string;
+}
+
 export interface AvailabilityDeferral {
   season: number;
   episode: number;
@@ -39,6 +44,7 @@ export interface Item {
   progress?: SeriesProgress;
   availabilityDeferral?: AvailabilityDeferral;
   watchHistory: WatchHistoryEntry[];
+  statusHistory?: StatusChange[];
   createdAt: string;
   posterId?: string;
   isAdult: boolean;

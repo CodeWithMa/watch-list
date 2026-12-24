@@ -61,6 +61,9 @@ describe('safe supported domain data', () => {
     { watchHistory: [{ date: '' }] },
     { watchHistory: [{ date: '2026-01-02', season: 0 }] },
     { watchHistory: [{ date: '2026-01-02', episode: 1.5 }] },
+    { statusHistory: [{ status: 'completed', date: '2026-02-31T12:00:00Z' }] },
+    { statusHistory: [{ status: 'watching', date: '2026-01-02' }] },
+    { statusHistory: [{ date: '2026-01-02' }] },
   ])('quarantines unsafe records without losing a valid neighbor: %j', (unsafe) => {
     const result = normalizeStorageData({
       ...createDefaultStorageData(),

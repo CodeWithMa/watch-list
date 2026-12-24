@@ -54,6 +54,125 @@ describe('WatchListService', () => {
     });
   });
 
+  describe('status history', () => {
+    const startedAt = '2026-10-20T10:00:00.000Z';
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(startedAt));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    const at = (hour: number) => {
+      const date = `2026-10-21T${hour}:00:00.000Z`;
+      vi.setSystemTime(new Date(date));
+      return date;
+    };
+    const statusHistory = (id: string) => service.getItemById(id)?.statusHistory;
+
+    it('starts with the status and creation date of an added title', async () => {
+      const { value: added } = await service.addItem({
+        title: 'Started',
+        type: 'movie',
+        groupId: 'ungrouped',
+        status: 'in-progress',
+        isAdult: false,
+      });
+
+      expect(added.createdAt).toBe(startedAt);
+      expect(statusHistory(added.id)).toEqual([{ status: 'in-progress', date: startedAt }]);
+    });
+
+    it('appends each quick status action in order and ignores a repeated one', async () => {
+      await saveData({ items: { i1: createItem({ id: 'i1', status: 'in-progress' }) } });
+
+      const paused = at(10);
+      await service.markPaused('i1');
+      at(11);
+      await service.markPaused('i1');
+      const resumed = at(12);
+      await service.markStarted('i1');
+      const dropped = at(13);
+      await service.markDropped('i1');
+      const completed = at(14);
+      await service.markCompleted('i1');
+
+      expect(statusHistory('i1')).toEqual([
+        { status: 'paused', date: paused },
+        { status: 'in-progress', date: resumed },
+        { status: 'dropped', date: dropped },
+        { status: 'completed', date: completed },
+      ]);
+    });
+
+    it('records completion once when the last episode is watched, and nothing for a middle one', async () => {
+      const progress = { season: 1, episode: 1, seasons: [{ seasonNumber: 1, totalEpisodes: 2 }] };
+      await saveData({ items: { i1: createItem({ id: 'i1', status: 'in-progress', progress }) } });
+
+      at(10);
+      await service.markWatched('i1');
+      expect(service.getItemById('i1')?.watchHistory).toHaveLength(1);
+      expect(statusHistory('i1')).toBeUndefined();
+
+      const completed = at(11);
+      await service.markWatched('i1');
+      expect(statusHistory('i1')).toEqual([{ status: 'completed', date: completed }]);
+    });
+
+    it('records nothing when a completed movie is watched again', async () => {
+      await saveData({
+        items: { i1: createItem({ id: 'i1', type: 'movie', status: 'completed' }) },
+      });
+
+      await service.markWatched('i1');
+
+      expect(service.getItemById('i1')?.watchHistory).toHaveLength(1);
+      expect(statusHistory('i1')).toBeUndefined();
+    });
+
+    it('records an edited status but not an edit that keeps the status', async () => {
+      await saveData({ items: { i1: createItem({ id: 'i1', status: 'in-progress' }) } });
+
+      at(10);
+      await service.updateItem('i1', { title: 'Renamed' });
+      expect(statusHistory('i1')).toBeUndefined();
+
+      const paused = at(11);
+      await service.updateItem('i1', { status: 'paused' });
+      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused }]);
+    });
+
+    it('compares an edited status with the stored status rather than the opened form', async () => {
+      await saveData({ items: { i1: createItem({ id: 'i1', status: 'in-progress' }) } });
+      const opened = createItemFormValue(service.getItemById('i1')!);
+      const edit = buildItemEditInput(opened, { ...opened, title: 'Renamed', status: 'paused' });
+
+      const paused = at(10);
+      await service.markPaused('i1');
+      at(11);
+      await service.updateItem('i1', edit);
+
+      expect(service.getItemById('i1')?.title).toBe('Renamed');
+      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused }]);
+    });
+
+    it('removes the recorded change on undo and keeps earlier ones', async () => {
+      await saveData({ items: { i1: createItem({ id: 'i1', status: 'in-progress' }) } });
+
+      const paused = at(10);
+      const { value: first } = await service.markPaused('i1');
+      at(11);
+      const { value: second } = await service.markDropped('i1');
+
+      await service.revertWatchChange(second!);
+      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused }]);
+      await service.revertWatchChange(first!);
+      expect(service.getItemById('i1')?.status).toBe('in-progress');
+      expect(service.getItemById('i1')).not.toHaveProperty('statusHistory');
+    });
+  });
+
   describe('availability deferral', () => {
     afterEach(() => {
       TestBed.resetTestingModule();
