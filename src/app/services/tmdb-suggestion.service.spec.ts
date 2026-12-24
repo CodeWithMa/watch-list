@@ -135,6 +135,7 @@ describe('TmdbSuggestionService', () => {
     const request = http.expectOne((req) => req.url === 'https://api.themoviedb.org/3/tv/1396');
     expect(request.request.headers.get('Authorization')).toBe('Bearer read-token');
     expect(request.request.params.get('language')).toBe('en-US');
+    expect(request.request.params.get('append_to_response')).toBe('season/1');
 
     request.flush({
       seasons: [
@@ -250,6 +251,31 @@ describe('TmdbSuggestionService', () => {
       genres: [],
     });
   });
+
+  it.each([
+    ['the median of season 1, not a long finale', [], [50, 47, 129, 48, 51], 50],
+    ['the lower middle value for an even count', [], [60, 40], 40],
+    ['only known season 1 runtimes', [], [null, 0, '45', 45, 90, 44], 45],
+    ['the typical runtime before season 1', [25], [40, 41, 42], 25],
+    ['the last episode when season 1 has no runtimes', [], [null, 0], 63],
+  ])('uses %s for a series', (_, episode_run_time, runtimes, runtimeMinutes) => {
+    expect(
+      fetchDetails('tv', {
+        episode_run_time,
+        last_episode_to_air: { runtime: 63 },
+        'season/1': { episodes: runtimes.map((runtime) => ({ runtime })) },
+      }),
+    ).toMatchObject({ runtimeMinutes });
+  });
+
+  it.each([null, 'x', {}, { episodes: 'x' }, { episodes: [null, 'x'] }])(
+    'ignores malformed season 1 data %j',
+    (season) => {
+      expect(
+        fetchDetails('tv', { last_episode_to_air: { runtime: 63 }, 'season/1': season }),
+      ).toMatchObject({ runtimeMinutes: 63 });
+    },
+  );
 
   it('returns no suggestions without credentials or searchable query', () => {
     TestBed.resetTestingModule();

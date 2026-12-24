@@ -36,6 +36,7 @@ interface TmdbTvDetailsResponse extends TmdbDetailsResponse {
   seasons?: unknown[];
   episode_run_time?: unknown;
   last_episode_to_air?: unknown;
+  'season/1'?: { episodes?: unknown } | null;
 }
 
 interface TmdbMovieDetailsResponse extends TmdbDetailsResponse {
@@ -112,6 +113,9 @@ export class TmdbSuggestionService {
     let params = new HttpParams().set('language', 'en-US');
     if (requestOptions.apiKey) {
       params = params.set('api_key', requestOptions.apiKey);
+    }
+    if (endpoint === 'tv') {
+      params = params.set('append_to_response', 'season/1');
     }
 
     return this.http
@@ -207,16 +211,25 @@ export class TmdbSuggestionService {
   }
 
   private extractEpisodeRuntime(response: TmdbTvDetailsResponse) {
-    const typicalRuntimes = Array.isArray(response.episode_run_time)
-      ? response.episode_run_time.map(parsePositiveInteger)
-      : [];
-    const lastEpisode = response.last_episode_to_air;
+    const [typicalRuntime] = this.knownRuntimes(response.episode_run_time);
+    const seasonRuntimes = this.knownRuntimes(response['season/1']?.episodes).sort((a, b) => a - b);
+    const [lastRuntime] = this.knownRuntimes([response.last_episode_to_air]);
     return (
-      typicalRuntimes.find((runtime) => runtime !== undefined) ??
-      (lastEpisode && typeof lastEpisode === 'object' && 'runtime' in lastEpisode
-        ? parsePositiveInteger(lastEpisode.runtime)
-        : undefined)
+      typicalRuntime ??
+      seasonRuntimes.at(Math.floor((seasonRuntimes.length - 1) / 2)) ??
+      lastRuntime
     );
+  }
+
+  private knownRuntimes(values: unknown) {
+    if (!Array.isArray(values)) return [];
+    return values
+      .map((value: unknown) =>
+        parsePositiveInteger(
+          value && typeof value === 'object' && 'runtime' in value ? value.runtime : value,
+        ),
+      )
+      .filter((runtime) => runtime !== undefined);
   }
 
   private mapSeasons(seasons: unknown[]) {
