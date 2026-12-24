@@ -15,9 +15,9 @@ import {
   switchMap,
   throwError,
 } from 'rxjs';
-import { ItemDetails, ReadonlyItem, SuggestionSource } from '../models/item.model';
+import { ItemDetails, ReadonlyItem } from '../models/item.model';
 import { DetailCandidate, ProviderDetails } from '../models/suggestion.model';
-import { matchDetails, needsDetails } from '../domain/detail-match';
+import { lookupKey, matchDetails, needsDetails } from '../domain/detail-match';
 import { AnilistSuggestionService } from './anilist-suggestion.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { RequestLane } from './request-lane';
@@ -27,7 +27,7 @@ import { TmdbSuggestionService } from './tmdb-suggestion.service';
 import { WatchListService } from './watch-list.service';
 
 const ANILIST_BATCH_SIZE = 5;
-const ANIME_TITLE_GAP_MS = 2100;
+const ANILIST_TITLE_GAP_MS = 2100;
 const TMDB_MAX_CONCURRENT = 4;
 
 type Outcome =
@@ -52,9 +52,8 @@ export class DetailLookupService {
   private readonly tmdb = inject(TmdbSuggestionService);
   private readonly suggestions = inject(SuggestionSearchService);
 
-  private readonly lanes: Record<SuggestionSource, RequestLane> = {
-    anilist: new RequestLane(1, ANIME_TITLE_GAP_MS),
-    jikan: new RequestLane(1, ANIME_TITLE_GAP_MS),
+  private readonly lanes: Record<DetailCandidate['source'], RequestLane> = {
+    anilist: new RequestLane(1, ANILIST_TITLE_GAP_MS),
     tmdb: new RequestLane(TMDB_MAX_CONCURRENT),
   };
   private readonly outcomes = signal<ReadonlyMap<string, Outcome>>(new Map());
@@ -113,15 +112,10 @@ export class DetailLookupService {
     this.currentProgress.set({ done: 0, total: queue.length });
     this.currentPhase.set('running');
 
-    const searches = queue.filter((item) => !item.details);
-    const batches = Array.from(
-      { length: Math.ceil(searches.length / ANILIST_BATCH_SIZE) },
-      (_, i) => searches.slice(i * ANILIST_BATCH_SIZE, (i + 1) * ANILIST_BATCH_SIZE),
+    const batches = Array.from({ length: Math.ceil(queue.length / ANILIST_BATCH_SIZE) }, (_, i) =>
+      queue.slice(i * ANILIST_BATCH_SIZE, (i + 1) * ANILIST_BATCH_SIZE),
     );
-    this.run = merge(
-      ...batches.map((batch) => this.search(batch)),
-      ...queue.flatMap((item) => (item.details ? [this.refetch(item, item.details)] : [])),
-    )
+    this.run = merge(...batches.map((batch) => this.search(batch)))
       .pipe(concatMap((results) => from(this.save(results)).pipe(map(() => results.length))))
       .subscribe({
         next: (count) =>
@@ -182,26 +176,16 @@ export class DetailLookupService {
         const match = matchDetails(item, [...anime, ...others]);
         return match.kind === 'match'
           ? this.loadDetails(match.candidate).pipe(
-              map((details) => ({ kind: 'found' as const, details })),
+              map((details) =>
+                needsDetails({ details })
+                  ? { kind: 'none' as const }
+                  : { kind: 'found' as const, details },
+              ),
             )
           : of(match);
       }),
       catchError(() => of({ kind: 'failed' as const })),
       map((result) => ({ item, result })),
-    );
-  }
-
-  private refetch(item: ReadonlyItem, stored: NonNullable<ReadonlyItem['details']>) {
-    const { source, id, year } = stored;
-    return this.send(source, () =>
-      this.suggestions.loadDetails({ source, id, type: item.type }),
-    ).pipe(
-      map((loaded): LookupResult['result'] => {
-        const details = toItemDetails({ source, id, year }, loaded);
-        return needsDetails({ details }) ? { kind: 'none' } : { kind: 'found', details };
-      }),
-      catchError(() => of({ kind: 'failed' as const })),
-      map((result): LookupResult[] => [{ item, result }]),
     );
   }
 
@@ -216,7 +200,7 @@ export class DetailLookupService {
     );
   }
 
-  private send<T>(source: SuggestionSource, request: () => Observable<T>, cost = 1) {
+  private send<T>(source: DetailCandidate['source'], request: () => Observable<T>, cost = 1) {
     return this.lanes[source].run(
       defer(() =>
         this.isUsable(source)
@@ -234,9 +218,7 @@ export class DetailLookupService {
       else this.record(item, result);
     }
     if (!found.length) return;
-    const { value: savedIds } = await this.watchList.fillDetails(
-      found.map(({ item: { id, title, type }, details }) => ({ itemId: id, title, type, details })),
-    );
+    const { value: savedIds } = await this.watchList.fillDetails(found);
     for (const { item, details } of found) {
       if (!savedIds.includes(item.id)) continue;
       if (needsDetails({ details })) this.record(item, { kind: 'none' });
@@ -261,7 +243,6 @@ export class DetailLookupService {
   }
 
   private canLookUp(item: ReadonlyItem) {
-    if (item.details) return this.isUsable(item.details.source);
     return this.isUsable('anilist') || (this.isOnTmdb(item) && this.isUsable('tmdb'));
   }
 
@@ -269,16 +250,12 @@ export class DetailLookupService {
     return type === 'series' || type === 'movie';
   }
 
-  private isUsable(source: SuggestionSource) {
+  private isUsable(source: DetailCandidate['source']) {
     return (
       this.providers.isEnabled(source) &&
       (source !== 'tmdb' || this.tmdbSettings.getCredential() !== null)
     );
   }
-}
-
-function lookupKey({ id, type, title }: ReadonlyItem) {
-  return JSON.stringify([id, type, title]);
 }
 
 function toItemDetails(

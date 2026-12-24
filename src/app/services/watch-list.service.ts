@@ -1,10 +1,10 @@
 import { Injectable, inject, computed } from '@angular/core';
 import { StorageService } from './storage.service';
-import { Item, ItemDetails, ItemStatus, ItemType, SeriesProgress } from '../models/item.model';
+import { Item, ItemDetails, ItemStatus, ReadonlyItem, SeriesProgress } from '../models/item.model';
 import { HistoryEntry } from '../models/storage.model';
 import { freezeReadModel } from '../models/readonly';
 import { DEFAULT_GROUP_ID, isEpisodicType } from '../domain/item.constants';
-import { needsDetails } from '../domain/detail-match';
+import { lookupKey, needsDetails } from '../domain/detail-match';
 import { applyItemEdit, ItemEdit } from '../domain/item-edit';
 import { deferralReturnDate, isCurrentEpisode } from '../domain/availability-deferral';
 import { recommendForType } from '../domain/recommendation';
@@ -82,13 +82,13 @@ export class WatchListService {
     }, edit.posterId);
   }
 
-  fillDetails(lookups: { itemId: string; title: string; type: ItemType; details: ItemDetails }[]) {
+  fillDetails(lookups: { item: ReadonlyItem; details: ItemDetails }[]) {
     return this.storageService.mutate((draft) =>
-      lookups.flatMap(({ itemId, title, type, details }) => {
-        const item = Object.hasOwn(draft.items, itemId) ? draft.items[itemId] : undefined;
-        if (!item || item.title !== title || item.type !== type || !needsDetails(item)) return [];
-        item.details = structuredClone(details);
-        return [itemId];
+      lookups.flatMap(({ item, details }) => {
+        const current = Object.hasOwn(draft.items, item.id) ? draft.items[item.id] : undefined;
+        if (!current || lookupKey(current) !== lookupKey(item) || !needsDetails(current)) return [];
+        current.details = structuredClone(details);
+        return [item.id];
       }),
     );
   }

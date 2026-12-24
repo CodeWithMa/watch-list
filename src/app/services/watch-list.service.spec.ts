@@ -64,15 +64,22 @@ describe('WatchListService', () => {
       createItem({ id: 'complete', title: 'Same', details: complete }),
       createItem({ id: 'renamed', title: 'New name' }),
       createItem({ id: 'retyped', title: 'Same', type: 'movie' }),
+      createItem({
+        id: 'redated',
+        title: 'Same',
+        progress: {
+          season: 1,
+          episode: 1,
+          seasons: [{ seasonNumber: 1, firstEpisodeAirDate: '2023-08-31' }],
+        },
+      }),
     ];
     await saveData({ items: Object.fromEntries(items.map((item) => [item.id, item])) });
     const writes = vi.spyOn(storageService, 'mutate');
 
     const { value } = await service.fillDetails(
-      [...items.map(({ id }) => id), 'deleted', '__proto__'].map((itemId) => ({
-        itemId,
-        title: 'Same',
-        type: 'series',
+      [...items.map(({ id }) => id), 'deleted', '__proto__'].map((id) => ({
+        item: createItem({ id, title: 'Same' }),
         details,
       })),
     );
@@ -85,7 +92,8 @@ describe('WatchListService', () => {
     expect(stored['complete'].details).toEqual(complete);
     expect(stored['renamed'].details).toBeUndefined();
     expect(stored['retyped'].details).toBeUndefined();
-    expect(Object.keys(stored)).toHaveLength(5);
+    expect(stored['redated'].details).toBeUndefined();
+    expect(Object.keys(stored)).toHaveLength(6);
   });
 
   it('keeps provider details through edits, watch actions, undo and reload', async () => {

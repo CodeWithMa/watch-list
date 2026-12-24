@@ -172,9 +172,11 @@ describe('DetailLookupService', () => {
     searches[0].flush({
       results: [{ id: 5, name: 'Title 0', first_air_date: '2020-01-01' }],
     });
+    await flush();
     const freed = tmdbRequests();
     expect(freed).toHaveLength(1);
     [...searches.slice(1), ...freed].forEach((request) => request.flush({ results: [] }));
+    await flush();
     const rest = tmdbRequests();
     expect(rest.map(({ request }) => request.url)).toEqual(
       expect.arrayContaining(['https://api.themoviedb.org/3/tv/5']),
@@ -374,25 +376,76 @@ describe('DetailLookupService', () => {
     expect(detailsOf('i0')).toMatchObject({ source: 'tmdb', id: 5, genres: ['Crime'] });
   });
 
-  it('loads empty details again by their stored id', async () => {
-    const details = { source: 'anilist' as const, id: 77, year: 2001, genres: [] };
-    await setup([
-      { title: 'Now known', details },
-      { title: 'Still empty', details: { ...details, id: 78 } },
-    ]);
+  it('searches by title when the saved details are empty, also after a type change', async () => {
+    const details = { source: 'tmdb' as const, id: 123, genres: [] };
+    await setup([{ title: 'Retyped', type: 'movie', details }], { tmdb: true, anilist: false });
     lookup.start();
-    const [first] = anilistRequests();
-    expect(first.request.body).toMatchObject({ variables: { id: 77 } });
-    first.flush({ data: { Media: { id: 77, duration: 25, genres: ['Drama'] } } });
-    await advance(TITLE_GAP_MS);
-    const [second] = anilistRequests();
-    expect(second.request.body).toMatchObject({ variables: { id: 78 } });
-    second.flush({ data: { Media: { id: 78 } } });
+    const [search] = tmdbRequests();
+    expect(search.request.url).toBe('https://api.themoviedb.org/3/search/movie');
+    search.flush({ results: [{ id: 9, title: 'Retyped' }] });
+    const [request] = tmdbRequests();
+    expect(request.request.url).toBe('https://api.themoviedb.org/3/movie/9');
+    request.flush({ runtime: 100, genres: [{ name: 'Drama' }] });
     await flush();
+    expect(detailsOf('i0')).toMatchObject({ id: 9, runtimeMinutes: 100, genres: ['Drama'] });
+  });
 
-    expect(detailsOf('i0')).toEqual({ ...details, runtimeMinutes: 25, genres: ['Drama'] });
-    expect(detailsOf('i1')).toEqual({ ...details, id: 78 });
-    expect(lookup.withoutResult().map(({ id }) => id)).toEqual(['i1']);
+  it('does not save a match without runtime and genres, so another provider can fill it', async () => {
+    await setup(titles(1));
+    lookup.start();
+    await answerAnilist(anilistRequests()[0], (title, id) => [
+      media(id, title, { duration: null, genres: [] }),
+    ]);
+    expect(lookup.withoutResult()).toHaveLength(1);
+    expect(detailsOf('i0')).toBeUndefined();
+
+    TestBed.inject(TmdbSettingsService).saveCredentials('token', '');
+    lookup.start();
+    await advance(TITLE_GAP_MS);
+    await answerAnilist(anilistRequests()[0], () => []);
+    expect(tmdbRequests().map(({ request }) => request.params.get('query'))).toEqual(['Title 0']);
+  });
+
+  it('sends no queued TMDB search after a stop', async () => {
+    await setup(titles(6), { tmdb: true, anilist: false });
+    lookup.start();
+    const active = tmdbRequests();
+    expect(active).toHaveLength(4);
+    lookup.stop();
+    expect(active.every(({ cancelled }) => cancelled)).toBe(true);
+    await advance(50);
+    expect(tmdbRequests()).toEqual([]);
+
+    lookup.start();
+    await flush();
+    expect(tmdbRequests()).toHaveLength(4);
+  });
+
+  it('searches again when the start date changed during the run', async () => {
+    const progress = (firstEpisodeAirDate: string) => ({
+      season: 1,
+      episode: 1,
+      seasons: [{ seasonNumber: 1, firstEpisodeAirDate }],
+    });
+    await setup([{ title: 'One Piece', progress: progress('1999-10-20') }]);
+    const twoShows = () => [
+      media(1, 'One Piece', { startDate: { year: 1999, month: 10, day: 20 } }),
+      media(2, 'One Piece', { startDate: { year: 2023, month: 8, day: 31 } }),
+    ];
+    lookup.start();
+    const [request] = anilistRequests();
+    await settle(
+      storage.mutate((draft) => {
+        draft.items['i0'].progress = progress('2023-08-31');
+      }),
+    );
+    await answerAnilist(request, twoShows);
+    expect(detailsOf('i0')).toBeUndefined();
+
+    lookup.start();
+    await advance(TITLE_GAP_MS);
+    await answerAnilist(anilistRequests()[0], twoShows);
+    expect(detailsOf('i0')).toMatchObject({ id: 2, year: 2023 });
   });
 
   it('leaves titles alone that were renamed or deleted during the run', async () => {

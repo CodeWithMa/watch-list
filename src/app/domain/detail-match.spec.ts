@@ -143,7 +143,39 @@ describe('matchDetails', () => {
     expect(matchDetails(saved('Shogun', '2024-02-27'), [tmdb('Shogun')]).kind).toBe('match');
   });
 
-  it('reads the start date from the lowest season number', () => {
+  it('prefers the only result with the saved start date over an anime from a nearby year', () => {
+    const other = anime('Same Name', { year: 2023, startDate: '2023-01-15' });
+    const right = tmdb('Same Name', { year: 2024, startDate: '2024-09-01', isAnime: true });
+    expect(matchDetails(saved('Same Name', '2024-09-01'), [other, right])).toEqual({
+      kind: 'match',
+      candidate: right,
+    });
+  });
+
+  it('ignores the start date of a later season', () => {
+    const candidate = tmdb('Stranger Things', { year: 2016 });
+    const item = {
+      title: 'Stranger Things',
+      type: 'series' as const,
+      progress: {
+        season: 4,
+        episode: 1,
+        seasons: [{ seasonNumber: 4, firstEpisodeAirDate: '2022-05-27' }],
+      },
+    };
+    expect(matchDetails(item, [candidate])).toEqual({ kind: 'match', candidate });
+  });
+
+  it('uses the stored provider id to settle results with the same name', () => {
+    const [first, second] = [tmdb('Dune', { type: 'movie' }), tmdb('Dune', { type: 'movie' })];
+    const details = { source: 'tmdb' as const, id: second.id, genres: [] };
+    expect(matchDetails({ title: 'Dune', type: 'movie', details }, [first, second])).toEqual({
+      kind: 'match',
+      candidate: second,
+    });
+  });
+
+  it('reads the start date from season 1', () => {
     const candidate = tmdb('Dark', { year: 2017 });
     const item = {
       title: 'Dark',

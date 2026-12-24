@@ -15,8 +15,12 @@ export function needsDetails({ details }: Pick<ReadonlyItem, 'details'>) {
   return !details || (!details.runtimeMinutes && !details.genres.length);
 }
 
+export function lookupKey(item: Pick<ReadonlyItem, 'id' | 'title' | 'type' | 'progress'>) {
+  return JSON.stringify([item.id, item.type, item.title, premiereDate(item)]);
+}
+
 export function matchDetails(
-  item: Pick<ReadonlyItem, 'title' | 'type' | 'progress'>,
+  item: Pick<ReadonlyItem, 'title' | 'type' | 'progress' | 'details'>,
   candidates: DetailCandidate[],
 ): DetailMatch {
   if (!candidates.length) return { kind: 'none' };
@@ -25,22 +29,17 @@ export function matchDetails(
   const isExact = ({ type, names }: DetailCandidate) =>
     type === item.type && names.some((name) => normalizeName(name) === title);
   const allExact = candidates.filter(isExact);
-  const exact = allExact.filter(
-    (candidate) =>
-      !(candidate.source === 'tmdb' && candidate.isAnime) ||
-      !allExact.some(
-        (other) => other.source === 'anilist' && yearsAgree(candidate.year, other.year),
-      ),
+  const start = premiereDate(item);
+  const sameStart = preferAnilist(
+    allExact.filter(({ startDate }) => start && startsWithinTolerance(start, startDate)),
   );
-
-  const start = savedStartDate(item);
-  if (exact.length === 1) {
-    const startYear = start ? Number(start.slice(0, 4)) : undefined;
-    if (yearsAgree(startYear, exact[0].year)) return { kind: 'match', candidate: exact[0] };
-  } else if (start) {
-    const sameStart = exact.filter(({ startDate }) => startsWithinTolerance(start, startDate));
-    if (sameStart.length === 1) return { kind: 'match', candidate: sameStart[0] };
-  }
+  const exact = [...new Set([...sameStart, ...preferAnilist(allExact)])];
+  const startYear = start ? Number(start.slice(0, 4)) : undefined;
+  const candidate =
+    allExact.find(({ source, id }) => source === item.details?.source && id === item.details.id) ??
+    (sameStart.length === 1 ? sameStart[0] : undefined) ??
+    (exact.length === 1 && yearsAgree(startYear, exact[0].year) ? exact[0] : undefined);
+  if (candidate) return { kind: 'match', candidate };
 
   const others = candidates.filter((candidate) => !allExact.includes(candidate));
   const othersLimit = exact.length ? OTHERS_BESIDE_EXACT_LIMIT : SUGGESTION_PER_SOURCE_LIMIT;
@@ -64,9 +63,18 @@ function normalizeName(name: string) {
     .toLowerCase();
 }
 
-function savedStartDate({ progress }: Pick<ReadonlyItem, 'progress'>) {
-  const [first] = [...(progress?.seasons ?? [])].sort((a, b) => a.seasonNumber - b.seasonNumber);
-  return first?.firstEpisodeAirDate;
+function premiereDate({ progress }: Pick<ReadonlyItem, 'progress'>) {
+  return progress?.seasons.find(({ seasonNumber }) => seasonNumber === 1)?.firstEpisodeAirDate;
+}
+
+function preferAnilist(candidates: DetailCandidate[]) {
+  return candidates.filter(
+    (candidate) =>
+      !(candidate.source === 'tmdb' && candidate.isAnime) ||
+      !candidates.some(
+        (other) => other.source === 'anilist' && yearsAgree(candidate.year, other.year),
+      ),
+  );
 }
 
 function yearsAgree(left: number | undefined, right: number | undefined) {

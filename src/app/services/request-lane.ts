@@ -6,6 +6,7 @@ import {
   ReplaySubject,
   Subject,
   catchError,
+  concat,
   defer,
   mergeMap,
   switchMap,
@@ -15,6 +16,7 @@ import {
   timer,
 } from 'rxjs';
 
+const NEXT_TURN = timer(0);
 const DEFAULT_RETRY_AFTER_MS = 60_000;
 
 export class RequestLane {
@@ -28,7 +30,7 @@ export class RequestLane {
     maxConcurrent: number,
     private readonly gapMs = 0,
   ) {
-    this.jobs.pipe(mergeMap((job) => job, maxConcurrent)).subscribe();
+    this.jobs.pipe(mergeMap((job) => concat(job, NEXT_TURN), maxConcurrent)).subscribe();
   }
 
   run<T>(request: Observable<T>, cost = 1) {

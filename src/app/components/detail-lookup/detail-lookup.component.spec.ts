@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { Item, ItemDetails } from '../../models/item.model';
+import { Item, ItemDetails, ReadonlyItem } from '../../models/item.model';
 import { DetailLookupService } from '../../services/detail-lookup.service';
 import {
   AdultDisplayMode,
@@ -34,15 +34,15 @@ describe('DetailLookupComponent', () => {
         ...fields,
       })),
     );
-    const fillDetails = (lookups: { itemId: string; details: ItemDetails }[]) => {
+    const fillDetails = (lookups: { item: ReadonlyItem; details: ItemDetails }[]) => {
       items.update((current) =>
         current.map((item) => ({
           ...item,
-          details: lookups.find(({ itemId }) => itemId === item.id)?.details ?? item.details,
+          details: lookups.find((lookup) => lookup.item.id === item.id)?.details ?? item.details,
         })),
       );
       return Promise.resolve({
-        value: lookups.map(({ itemId }) => itemId),
+        value: lookups.map(({ item }) => item.id),
         durability: 'persistent',
       });
     };
