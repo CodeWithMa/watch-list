@@ -141,6 +141,11 @@ export class DetailLookupService {
     this.record(item, { kind: 'choose', candidates, saving: true });
     try {
       const details = await firstValueFrom(this.loadDetails(candidate));
+      if (needsDetails({ details })) {
+        throw new Error(
+          'This result has no runtime or genres. Choose another one or skip the title.',
+        );
+      }
       await this.save([{ item, result: { kind: 'found', details } }]);
       if (this.outcomeOf(item)?.kind === 'choose')
         this.record(item, { kind: 'choose', candidates });
@@ -219,11 +224,7 @@ export class DetailLookupService {
     }
     if (!found.length) return;
     const { value: savedIds } = await this.watchList.fillDetails(found);
-    for (const { item, details } of found) {
-      if (!savedIds.includes(item.id)) continue;
-      if (needsDetails({ details })) this.record(item, { kind: 'none' });
-      else this.filledCount.update((count) => count + 1);
-    }
+    this.filledCount.update((count) => count + savedIds.length);
   }
 
   private record(item: ReadonlyItem, outcome: Outcome) {

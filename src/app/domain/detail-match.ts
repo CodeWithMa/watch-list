@@ -34,11 +34,11 @@ export function matchDetails(
     allExact.filter(({ startDate }) => start && startsWithinTolerance(start, startDate)),
   );
   const exact = [...new Set([...sameStart, ...preferAnilist(allExact)])];
-  const startYear = start ? Number(start.slice(0, 4)) : undefined;
+  const savedYear = start ? Number(start.slice(0, 4)) : item.details?.year;
   const candidate =
     allExact.find(({ source, id }) => source === item.details?.source && id === item.details.id) ??
     (sameStart.length === 1 ? sameStart[0] : undefined) ??
-    (exact.length === 1 && yearsAgree(startYear, exact[0].year) ? exact[0] : undefined);
+    (exact.length === 1 && yearsAgree(savedYear, exact[0].year) ? exact[0] : undefined);
   if (candidate) return { kind: 'match', candidate };
 
   const others = candidates.filter((candidate) => !allExact.includes(candidate));

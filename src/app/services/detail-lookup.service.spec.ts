@@ -357,6 +357,24 @@ describe('DetailLookupService', () => {
     expect(lookup.filled()).toBe(1);
   });
 
+  it('keeps the choice and the saved provider when the chosen result is empty', async () => {
+    const details = { source: 'tmdb' as const, id: 19, year: 1927, genres: [] };
+    await setup([{ title: 'Metropolis', type: 'movie', details }]);
+    lookup.start();
+    await answerAnilist(anilistRequests()[0], () => [
+      media(9, 'Similar', { format: 'MOVIE', duration: null, genres: [] }),
+      media(10, 'Other', { format: 'MOVIE' }),
+    ]);
+    const [{ item, candidates }] = lookup.choices();
+    await settle(lookup.choose(item, candidates[0]));
+    expect(detailsOf('i0')).toEqual(details);
+    expect(lookup.choices()[0].error).toContain('no runtime or genres');
+
+    await settle(lookup.choose(item, candidates[1]));
+    expect(detailsOf('i0')).toMatchObject({ source: 'anilist', id: 10 });
+    expect(lookup.choices()).toEqual([]);
+  });
+
   it('keeps a TMDB choice open when its details cannot be loaded', async () => {
     await setup(titles(1), { tmdb: true, anilist: false });
     lookup.start();

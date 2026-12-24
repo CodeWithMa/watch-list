@@ -175,6 +175,17 @@ describe('matchDetails', () => {
     });
   });
 
+  it('asks when the saved release year contradicts the only exact result', () => {
+    const remake = anime('Metropolis', { type: 'movie', year: 2001 });
+    const film = (year: number) => ({
+      title: 'Metropolis',
+      type: 'movie' as const,
+      details: { source: 'tmdb' as const, id: 19, year, genres: [] },
+    });
+    expect(matchDetails(film(1927), [remake])).toEqual({ kind: 'choose', candidates: [remake] });
+    expect(matchDetails(film(2002), [remake]).kind).toBe('match');
+  });
+
   it('reads the start date from season 1', () => {
     const candidate = tmdb('Dark', { year: 2017 });
     const item = {
