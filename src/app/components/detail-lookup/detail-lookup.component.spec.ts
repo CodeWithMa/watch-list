@@ -9,6 +9,7 @@ import {
   AdultDisplayMode,
   ProviderSettingsService,
 } from '../../services/provider-settings.service';
+import { ImageStorageService } from '../../services/image-storage.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { DetailLookupComponent } from './detail-lookup.component';
 
@@ -51,6 +52,10 @@ describe('DetailLookupComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: WatchListService, useValue: { items, fillDetails } },
+        {
+          provide: ImageStorageService,
+          useValue: { version: signal(0), getUrl: (id: string) => Promise.resolve(`blob:${id}`) },
+        },
       ],
     });
     const fixture = TestBed.createComponent(DetailLookupComponent);
@@ -160,6 +165,21 @@ describe('DetailLookupComponent', () => {
     expect(root.textContent).toContain('All titles have details.');
   });
 
+  it('shows the saved poster next to the title', async () => {
+    const { root, click, answer, settle } = setup([{ title: 'One Pice', posterId: 'mine' }]);
+    await click('Find missing details');
+    await answer(() => 'One Piece');
+    await settle();
+    const sources = [...root.querySelectorAll('[role="group"] img')].map((image) => [
+      image.getAttribute('src'),
+      image.getAttribute('alt'),
+    ]);
+    expect(sources).toEqual([
+      ['blob:mine', 'Your saved poster for One Pice'],
+      [POSTER_URL, ''],
+    ]);
+  });
+
   it('removes a skipped title and keeps the focus in the list', async () => {
     const { root, click, answer, buttonNames } = setup([{ title: 'First' }, { title: 'Second' }]);
     document.body.append(root);
@@ -171,14 +191,18 @@ describe('DetailLookupComponent', () => {
   });
 
   it.each([
-    ['show', 2, 2],
-    ['blur', 2, 1],
-    ['hide', 1, 1],
+    ['show', 2, 4],
+    ['blur', 2, 2],
+    ['hide', 1, 2],
   ] as const)('in adult mode %s lists %i titles with %i posters', async (mode, listed, posters) => {
-    const { root, click, answer } = setup([{ title: 'Adult', isAdult: true }, { title: 'Other' }]);
+    const { root, click, answer, settle } = setup([
+      { title: 'Adult', isAdult: true, posterId: 'adult' },
+      { title: 'Other', posterId: 'other' },
+    ]);
     setAdultMode(mode);
     await click('Find missing details');
     await answer((title) => `${title} similar`);
+    await settle();
     expect(root.querySelectorAll('[role="group"]')).toHaveLength(listed);
     expect(root.querySelectorAll('img')).toHaveLength(posters);
     expect(root.textContent.includes('hidden because adult items')).toBe(mode === 'hide');

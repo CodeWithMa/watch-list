@@ -4,6 +4,7 @@ import { ReadonlyItem } from '../../models/item.model';
 import { DetailCandidate } from '../../models/suggestion.model';
 import { DetailLookupService } from '../../services/detail-lookup.service';
 import { ProviderSettingsService } from '../../services/provider-settings.service';
+import { SavedPosterComponent } from './saved-poster.component';
 
 const CHOICES_PER_PAGE = 20;
 const PROVIDER_LABELS: Record<DetailCandidate['source'], string> = {
@@ -13,6 +14,7 @@ const PROVIDER_LABELS: Record<DetailCandidate['source'], string> = {
 
 @Component({
   selector: 'app-detail-lookup',
+  imports: [SavedPosterComponent],
   template: `
     <section>
       <h2 class="settings-heading">Title details</h2>
@@ -107,8 +109,17 @@ const PROVIDER_LABELS: Record<DetailCandidate['source'], string> = {
           </div>
           @for (choice of visibleChoices(); track choice.key) {
             <div role="group" [attr.aria-label]="choice.item.title" class="px-4 py-3">
-              <div class="flex items-start justify-between gap-3">
-                <p class="m-0 min-w-0 wrap-anywhere text-light-font dark:text-dark-font">
+              <div class="flex items-start gap-3">
+                @if (choice.item.posterId; as posterId) {
+                  @if (showsPoster(choice.item)) {
+                    <app-saved-poster
+                      class="shrink-0"
+                      [posterId]="posterId"
+                      [title]="choice.item.title"
+                    />
+                  }
+                }
+                <p class="m-0 min-w-0 flex-1 wrap-anywhere text-light-font dark:text-dark-font">
                   {{ choice.item.title }}
                   <span class="text-sm text-light-font-muted dark:text-dark-font-muted">
                     {{ typeLabels[choice.item.type] }}
@@ -128,7 +139,7 @@ const PROVIDER_LABELS: Record<DetailCandidate['source'], string> = {
                 @for (candidate of choice.candidates; track candidate.source + '-' + candidate.id) {
                   <li class="flex items-center gap-3">
                     <div
-                      class="w-10 aspect-[2/3] shrink-0 overflow-hidden rounded bg-light-bg-tertiary dark:bg-dark-bg-tertiary"
+                      class="w-14 aspect-[2/3] shrink-0 overflow-hidden rounded bg-light-bg-tertiary dark:bg-dark-bg-tertiary"
                     >
                       @if (candidate.posterUrl && showsPoster(choice.item, candidate)) {
                         <img
@@ -228,8 +239,8 @@ export class DetailLookupComponent {
     this.choiceLimit.update((limit) => limit + CHOICES_PER_PAGE);
   }
 
-  showsPoster(item: ReadonlyItem, candidate: DetailCandidate) {
-    return this.adultMode() === 'show' || !(item.isAdult || candidate.isAdult);
+  showsPoster(item: ReadonlyItem, candidate?: DetailCandidate) {
+    return this.adultMode() === 'show' || !(item.isAdult || candidate?.isAdult);
   }
 
   describe({ year, type, source }: DetailCandidate) {
