@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
-import { SeriesDetails, Suggestion } from '../models/suggestion.model';
+import { ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import { TmdbSettingsService } from './tmdb-settings.service';
 import { getPosterUrl } from '../utils/tmdb-image.utils';
@@ -9,6 +9,7 @@ import {
   SUGGESTION_MIN_QUERY_LENGTH,
   SUGGESTION_PER_SOURCE_LIMIT,
 } from '../domain/suggestion.constants';
+import { parseGenres, parsePositiveInteger } from '../utils/provider-details.utils';
 
 interface TmdbSearchResponse {
   results?: unknown[];
@@ -27,8 +28,19 @@ interface TmdbSearchResult {
   adult?: unknown;
 }
 
-interface TmdbTvDetailsResponse {
+interface TmdbDetailsResponse {
+  genres?: unknown;
+}
+
+interface TmdbTvDetailsResponse extends TmdbDetailsResponse {
   seasons?: unknown[];
+  episode_run_time?: unknown;
+  last_episode_to_air?: unknown;
+  'season/1'?: { episodes?: unknown } | null;
+}
+
+interface TmdbMovieDetailsResponse extends TmdbDetailsResponse {
+  runtime?: unknown;
 }
 
 interface TmdbTvSeason {
@@ -71,7 +83,27 @@ export class TmdbSuggestionService {
       .pipe(map((response) => this.mapResults(response.results ?? [])));
   }
 
-  getSeriesDetails(tmdbId: number): Observable<SeriesDetails | null> {
+  getSeriesDetails(tmdbId: number) {
+    return this.requestDetails<TmdbTvDetailsResponse>('tv', tmdbId, (response) => ({
+      seasons: this.mapSeasons(response.seasons ?? []),
+      runtimeMinutes: this.extractEpisodeRuntime(response),
+      genres: parseGenres(response.genres),
+    }));
+  }
+
+  getMovieDetails(tmdbId: number) {
+    return this.requestDetails<TmdbMovieDetailsResponse>('movie', tmdbId, (response) => ({
+      seasons: [],
+      runtimeMinutes: parsePositiveInteger(response.runtime),
+      genres: parseGenres(response.genres),
+    }));
+  }
+
+  private requestDetails<T>(
+    endpoint: 'tv' | 'movie',
+    tmdbId: number,
+    mapDetails: (response: T) => ProviderDetails,
+  ): Observable<ProviderDetails | null> {
     const requestOptions = this.createRequestOptions();
 
     if (!Number.isInteger(tmdbId) || tmdbId < 1 || !requestOptions) {
@@ -82,13 +114,16 @@ export class TmdbSuggestionService {
     if (requestOptions.apiKey) {
       params = params.set('api_key', requestOptions.apiKey);
     }
+    if (endpoint === 'tv') {
+      params = params.set('append_to_response', 'season/1');
+    }
 
     return this.http
-      .get<TmdbTvDetailsResponse>(`https://api.themoviedb.org/3/tv/${tmdbId}`, {
+      .get<T>(`https://api.themoviedb.org/3/${endpoint}/${tmdbId}`, {
         headers: requestOptions.headers,
         params,
       })
-      .pipe(map((response) => ({ seasons: this.mapSeasons(response.seasons ?? []) })));
+      .pipe(map(mapDetails));
   }
 
   private createRequestOptions(): { headers: HttpHeaders; apiKey?: string } | null {
@@ -128,8 +163,8 @@ export class TmdbSuggestionService {
     }
 
     const candidate = result as TmdbSearchResult;
-    const { id } = candidate;
-    if (typeof id !== 'number') {
+    const id = parsePositiveInteger(candidate.id);
+    if (!id) {
       return null;
     }
 
@@ -173,6 +208,28 @@ export class TmdbSuggestionService {
         undefined,
       isAdult: result.adult === true,
     };
+  }
+
+  private extractEpisodeRuntime(response: TmdbTvDetailsResponse) {
+    const [typicalRuntime] = this.knownRuntimes(response.episode_run_time);
+    const seasonRuntimes = this.knownRuntimes(response['season/1']?.episodes).sort((a, b) => a - b);
+    const [lastRuntime] = this.knownRuntimes([response.last_episode_to_air]);
+    return (
+      typicalRuntime ??
+      seasonRuntimes.at(Math.floor((seasonRuntimes.length - 1) / 2)) ??
+      lastRuntime
+    );
+  }
+
+  private knownRuntimes(values: unknown) {
+    if (!Array.isArray(values)) return [];
+    return values
+      .map((value: unknown) =>
+        parsePositiveInteger(
+          value && typeof value === 'object' && 'runtime' in value ? value.runtime : value,
+        ),
+      )
+      .filter((runtime) => runtime !== undefined);
   }
 
   private mapSeasons(seasons: unknown[]) {

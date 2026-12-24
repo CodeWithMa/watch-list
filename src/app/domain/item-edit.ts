@@ -3,7 +3,13 @@ import { isEpisodicType } from './item.constants';
 
 type EditableFields = Omit<
   Item,
-  'id' | 'createdAt' | 'watchHistory' | 'statusHistory' | 'progress' | 'availabilityDeferral'
+  | 'id'
+  | 'createdAt'
+  | 'watchHistory'
+  | 'statusHistory'
+  | 'progress'
+  | 'availabilityDeferral'
+  | 'details'
 >;
 
 const REMOVE = null;

@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { SuggestionSource } from '../models/suggestion.model';
+import { SuggestionSource } from '../models/item.model';
 import { BrowserSettingsStorage } from './browser-settings-storage.service';
 
 const PROVIDER_SETTINGS_KEY = 'suggestionProviders';

@@ -13,7 +13,7 @@ import {
   TitlePreference,
 } from '../../services/provider-settings.service';
 import { TmdbSettingsService } from '../../services/tmdb-settings.service';
-import { SuggestionSource } from '../../models/suggestion.model';
+import { SuggestionSource } from '../../models/item.model';
 import { environment } from '../../../environments/environment';
 import { CollectionConflictError, StorageService } from '../../services/storage.service';
 import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recovery.component';

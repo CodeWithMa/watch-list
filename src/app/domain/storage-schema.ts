@@ -52,6 +52,14 @@ const StatusChangeSchema = z.object({
   recommended: z.literal(true).optional(),
 });
 
+const ItemDetailsSchema = z.object({
+  source: z.enum(['tmdb', 'jikan', 'anilist']),
+  id: PositiveIntegerSchema,
+  year: z.number().int().optional(),
+  runtimeMinutes: PositiveIntegerSchema.optional(),
+  genres: z.array(NonblankStringSchema),
+});
+
 const ItemSchema = z.object({
   id: NonblankStringSchema,
   type: ItemTypeSchema,
@@ -71,6 +79,7 @@ const ItemSchema = z.object({
   createdAt: DateSchema,
   posterId: z.string().optional(),
   isAdult: z.boolean(),
+  details: ItemDetailsSchema.optional(),
 });
 
 const GroupSchema = z.object({
@@ -288,6 +297,10 @@ function migrateStorageData(data: StorageEnvelope) {
 
   if (migrated.schemaVersion < 14) {
     migrated.schemaVersion = 14;
+  }
+
+  if (migrated.schemaVersion < 15) {
+    migrated.schemaVersion = 15;
   }
 
   return migrated;

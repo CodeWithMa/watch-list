@@ -1,13 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
-import { SeriesDetails, Suggestion } from '../models/suggestion.model';
+import { ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ItemType } from '../models/item.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import {
   SUGGESTION_MIN_QUERY_LENGTH,
   SUGGESTION_PER_SOURCE_LIMIT,
 } from '../domain/suggestion.constants';
+import { parseGenres, parsePositiveInteger } from '../utils/provider-details.utils';
 
 interface AnilistSearchResponse {
   data?: {
@@ -28,6 +29,8 @@ interface AnilistMedia {
   title?: unknown;
   format?: unknown;
   episodes?: unknown;
+  duration?: unknown;
+  genres?: unknown;
   startDate?: unknown;
   coverImage?: unknown;
   description?: unknown;
@@ -92,6 +95,8 @@ query ($id: Int) {
     id
     format
     episodes
+    duration
+    genres
     startDate { year month day }
   }
 }
@@ -123,7 +128,7 @@ export class AnilistSuggestionService {
       .pipe(map((response) => this.mapResults(response.data?.Page?.media ?? [])));
   }
 
-  getAnimeDetails(anilistId: number): Observable<SeriesDetails | null> {
+  getAnimeDetails(anilistId: number): Observable<ProviderDetails | null> {
     if (!Number.isInteger(anilistId) || anilistId < 1) {
       return of(null);
     }
@@ -150,7 +155,8 @@ export class AnilistSuggestionService {
     }
 
     const candidate = result as AnilistMedia;
-    if (typeof candidate.id !== 'number') {
+    const id = parsePositiveInteger(candidate.id);
+    if (!id) {
       return null;
     }
 
@@ -165,7 +171,7 @@ export class AnilistSuggestionService {
     }
 
     return {
-      id: candidate.id,
+      id,
       source: 'anilist',
       title,
       type,
@@ -176,14 +182,18 @@ export class AnilistSuggestionService {
     };
   }
 
-  private mapDetails(data: unknown): SeriesDetails | null {
+  private mapDetails(data: unknown): ProviderDetails | null {
     if (!data || typeof data !== 'object') {
       return null;
     }
 
     const candidate = data as AnilistMedia;
     const season = this.buildSeason(candidate);
-    return { seasons: season ? [season] : [] };
+    return {
+      seasons: season ? [season] : [],
+      runtimeMinutes: parsePositiveInteger(candidate.duration),
+      genres: parseGenres(candidate.genres),
+    };
   }
 
   private buildSeason(candidate: AnilistMedia) {

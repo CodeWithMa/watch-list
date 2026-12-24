@@ -2,6 +2,7 @@ import { Injectable, inject, computed } from '@angular/core';
 import { WatchListService } from './watch-list.service';
 import { daysBetween, toLocalDateKey, toLocalDateKeyFromISO } from '../utils/date.utils';
 import { isEpisodicType } from '../domain/item.constants';
+import { mergeGenres } from '../domain/genres';
 import { ItemStatus, ReadonlyItem } from '../models/item.model';
 
 function emptyStatusCounts(): Record<ItemStatus, number> {
@@ -32,6 +33,32 @@ function summarizeRecommendations(items: readonly ReadonlyItem[]) {
   const total = followed + dodged + rejected;
   if (total === 0) return null;
   return { followed, dodged, rejected, hitRate: Math.round((followed / total) * 100) };
+}
+
+const TOP_GENRE_COUNT = 5;
+
+function summarizeWatchTime(items: readonly ReadonlyItem[]) {
+  let totalMinutes = 0;
+  let missingRuntimeCount = 0;
+  const genreMinutes = new Map<string, number>();
+  for (const { watchHistory, details } of items) {
+    if (watchHistory.length === 0) continue;
+    if (!details?.runtimeMinutes) {
+      missingRuntimeCount++;
+      continue;
+    }
+    const minutes = watchHistory.length * details.runtimeMinutes;
+    totalMinutes += minutes;
+    for (const genre of mergeGenres(details.genres)) {
+      genreMinutes.set(genre, (genreMinutes.get(genre) ?? 0) + minutes);
+    }
+  }
+  if (totalMinutes === 0) return null;
+  const topGenres = [...genreMinutes]
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, TOP_GENRE_COUNT)
+    .map(([name, minutes]) => ({ name, hours: minutes / 60 }));
+  return { hours: totalMinutes / 60, missingRuntimeCount, topGenres };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -111,6 +138,8 @@ export class StatsService {
   });
 
   recommendations = computed(() => summarizeRecommendations(this.items()));
+
+  watchTime = computed(() => summarizeWatchTime(this.items()));
 
   private uniqueWatchDates = computed(() => {
     const dates = new Set<string>();

@@ -68,6 +68,14 @@ describe('safe supported domain data', () => {
     { watchHistory: [{ date: '2026-01-02', recommendedId: 7 }] },
     { statusHistory: [{ status: 'paused', date: '2026-01-02', recommended: false }] },
     { statusHistory: [{ status: 'paused', date: '2026-01-02', recommended: 'yes' }] },
+    { details: null },
+    { details: { source: 'imdb', id: 1, genres: [] } },
+    { details: { source: 'tmdb', id: 0, genres: [] } },
+    { details: { source: 'tmdb', id: 1 } },
+    { details: { source: 'tmdb', id: 1, genres: [''] } },
+    { details: { source: 'tmdb', id: 1, genres: [], year: '1977' } },
+    { details: { source: 'tmdb', id: 1, genres: [], runtimeMinutes: 0 } },
+    { details: { source: 'tmdb', id: 1, genres: [], runtimeMinutes: 1.5 } },
   ])('quarantines unsafe records without losing a valid neighbor: %j', (unsafe) => {
     const result = normalizeStorageData({
       ...createDefaultStorageData(),
@@ -76,6 +84,14 @@ describe('safe supported domain data', () => {
 
     expect(result.data.items).toEqual({ movie });
     expect(result.dropped).toEqual({ groups: 0, items: 1 });
+  });
+
+  it('accepts details with only a source, an id and empty genres', () => {
+    const items = { movie: { ...movie, details: { source: 'jikan', id: 1, genres: [] } } };
+    const result = normalizeStorageData({ ...createDefaultStorageData(), items });
+
+    expect(result.data.items).toEqual(items);
+    expect(result.dropped.items).toBe(0);
   });
 
   it.each(['missing', 'toString', '__proto__'])(

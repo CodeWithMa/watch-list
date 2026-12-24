@@ -495,6 +495,26 @@ describe('StorageService', () => {
     expect(reloaded.getData().items['movie']).toEqual(movie);
   });
 
+  it('retains provider details through reload and portable JSON import', async () => {
+    const service = createStorageService();
+    await service.initialize();
+    const data = dataWithMovie();
+    const movie: Item = {
+      ...data.items.movie,
+      details: { source: 'tmdb', id: 11, year: 1977, runtimeMinutes: 121, genres: ['Adventure'] },
+    };
+    await service.replaceData({ ...data, items: { movie } });
+    const reloaded = createStorageService();
+    await reloaded.initialize();
+    expect(reloaded.getData().items['movie']).toEqual(movie);
+
+    const portable: unknown = JSON.parse(JSON.stringify(reloaded.getData()));
+    await reloaded.replaceData(data);
+    expect(reloaded.getData().items['movie'].details).toBeUndefined();
+    await reloaded.importDataWithImages(portable, []);
+    expect(reloaded.getData().items['movie']).toEqual(movie);
+  });
+
   it('replaces malformed persisted data with the default dataset', async () => {
     const firstService = createStorageService();
     await firstService.initialize();
@@ -789,6 +809,7 @@ describe('StorageService', () => {
   it.each([
     [12, 'status dates'],
     [13, 'recommendation outcomes'],
+    [14, 'provider details'],
   ])(
     'loads a version %i collection unchanged without inventing %s or a recovery backup',
     async (schemaVersion) => {
@@ -803,7 +824,7 @@ describe('StorageService', () => {
       await service.initialize();
 
       const persisted = await readRecord<Record<string, unknown>>(database, 'watch-list-data');
-      expect(persisted?.['schemaVersion']).toBe(14);
+      expect(persisted?.['schemaVersion']).toBe(15);
       expect(persisted?.['items']).toStrictEqual(legacy.items);
       expect(service.getData().items).toStrictEqual(legacy.items);
       expect(await service.getRecoveryBackups()).toEqual([]);

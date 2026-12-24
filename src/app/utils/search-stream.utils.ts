@@ -1,6 +1,7 @@
 import { DestroyRef, Signal, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { Observable, Subscription, defer, switchMap, timer } from 'rxjs';
-import { Suggestion, SuggestionSource } from '../models/suggestion.model';
+import { Suggestion } from '../models/suggestion.model';
+import { SuggestionSource } from '../models/item.model';
 import {
   SUGGESTION_DEBOUNCE_MS,
   SUGGESTION_MIN_QUERY_LENGTH,

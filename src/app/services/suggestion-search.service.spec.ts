@@ -12,7 +12,8 @@ import { AnilistSuggestionService } from './anilist-suggestion.service';
 import { JikanSuggestionService } from './jikan-suggestion.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { TmdbSuggestionService } from './tmdb-suggestion.service';
-import { Suggestion, SuggestionSource } from '../models/suggestion.model';
+import { Suggestion } from '../models/suggestion.model';
+import { SuggestionSource } from '../models/item.model';
 
 function sug(overrides: Partial<Suggestion> & Pick<Suggestion, 'id' | 'title'>): Suggestion {
   return {
@@ -24,7 +25,11 @@ function sug(overrides: Partial<Suggestion> & Pick<Suggestion, 'id' | 'title'>):
 }
 
 describe('SuggestionSearchService', () => {
-  let tmdb: { search: ReturnType<typeof vi.fn>; getSeriesDetails: ReturnType<typeof vi.fn> };
+  let tmdb: {
+    search: ReturnType<typeof vi.fn>;
+    getSeriesDetails: ReturnType<typeof vi.fn>;
+    getMovieDetails: ReturnType<typeof vi.fn>;
+  };
   let jikan: { search: ReturnType<typeof vi.fn>; getAnimeDetails: ReturnType<typeof vi.fn> };
   let anilist: { search: ReturnType<typeof vi.fn>; getAnimeDetails: ReturnType<typeof vi.fn> };
   let provider: {
@@ -37,6 +42,7 @@ describe('SuggestionSearchService', () => {
     tmdb = {
       search: vi.fn(() => of([])),
       getSeriesDetails: vi.fn(() => of(null)),
+      getMovieDetails: vi.fn(() => of(null)),
     };
     jikan = {
       search: vi.fn(() => of([])),
@@ -145,8 +151,8 @@ describe('SuggestionSearchService', () => {
   it('returns null for invalid getDetails ids', () => {
     const service = TestBed.inject(SuggestionSearchService);
     let r1: unknown, r2: unknown;
-    service.getDetails({ source: 'jikan', id: 0 }).subscribe((v) => (r1 = v));
-    service.getDetails({ source: 'tmdb', id: 1.5 }).subscribe((v) => (r2 = v));
+    service.getDetails({ source: 'jikan', id: 0, type: 'series' }).subscribe((v) => (r1 = v));
+    service.getDetails({ source: 'tmdb', id: 1.5, type: 'series' }).subscribe((v) => (r2 = v));
     expect(r1).toBeNull();
     expect(r2).toBeNull();
     expect(jikan.getAnimeDetails).not.toHaveBeenCalled();
@@ -343,9 +349,9 @@ describe('SuggestionSearchService', () => {
     tmdb.getSeriesDetails.mockReturnValue(of(details));
 
     let jr: unknown, ar: unknown, tr: unknown;
-    service.getDetails({ source: 'jikan', id: 5 }).subscribe((v) => (jr = v));
-    service.getDetails({ source: 'anilist', id: 6 }).subscribe((v) => (ar = v));
-    service.getDetails({ source: 'tmdb', id: 7 }).subscribe((v) => (tr = v));
+    service.getDetails({ source: 'jikan', id: 5, type: 'series' }).subscribe((v) => (jr = v));
+    service.getDetails({ source: 'anilist', id: 6, type: 'series' }).subscribe((v) => (ar = v));
+    service.getDetails({ source: 'tmdb', id: 7, type: 'series' }).subscribe((v) => (tr = v));
 
     expect(jikan.getAnimeDetails).toHaveBeenCalledWith(5);
     expect(anilist.getAnimeDetails).toHaveBeenCalledWith(6);
@@ -355,10 +361,25 @@ describe('SuggestionSearchService', () => {
     expect(tr).toEqual(details);
   });
 
+  it('gets TMDB movies from the movie details', () => {
+    const service = TestBed.inject(SuggestionSearchService);
+    const details = { seasons: [], runtimeMinutes: 121, genres: ['Adventure'] };
+    tmdb.getMovieDetails.mockReturnValue(of(details));
+
+    let result: unknown;
+    service.getDetails({ source: 'tmdb', id: 11, type: 'movie' }).subscribe((v) => (result = v));
+
+    expect(tmdb.getMovieDetails).toHaveBeenCalledWith(11);
+    expect(tmdb.getSeriesDetails).not.toHaveBeenCalled();
+    expect(result).toEqual(details);
+  });
+
   it('returns null for unknown source', () => {
     const service = TestBed.inject(SuggestionSearchService);
     let r: unknown;
-    service.getDetails({ source: 'unknown' as SuggestionSource, id: 1 }).subscribe((v) => (r = v));
+    service
+      .getDetails({ source: 'unknown' as SuggestionSource, id: 1, type: 'series' })
+      .subscribe((v) => (r = v));
     expect(r).toBeNull();
   });
 
@@ -366,7 +387,7 @@ describe('SuggestionSearchService', () => {
     const service = TestBed.inject(SuggestionSearchService);
     jikan.getAnimeDetails.mockReturnValue(throwError(() => new Error('fail')));
     let r: unknown;
-    service.getDetails({ source: 'jikan', id: 1 }).subscribe((v) => (r = v));
+    service.getDetails({ source: 'jikan', id: 1, type: 'series' }).subscribe((v) => (r = v));
     expect(r).toBeNull();
   });
 });

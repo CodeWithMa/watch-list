@@ -37,6 +37,16 @@ export interface AvailabilityDeferral {
   until: string;
 }
 
+export type SuggestionSource = 'tmdb' | 'jikan' | 'anilist';
+
+export interface ItemDetails {
+  source: SuggestionSource;
+  id: number;
+  year?: number;
+  runtimeMinutes?: number;
+  genres: string[];
+}
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -50,4 +60,5 @@ export interface Item {
   createdAt: string;
   posterId?: string;
   isAdult: boolean;
+  details?: ItemDetails;
 }

@@ -150,6 +150,7 @@ describe('JikanSuggestionService', () => {
           firstEpisodeAirDate: '1998-04-03',
         },
       ],
+      genres: [],
     });
   });
 
@@ -174,7 +175,41 @@ describe('JikanSuggestionService', () => {
         },
       });
 
-    expect(details).toEqual({ seasons: [] });
+    expect(details).toEqual({ seasons: [], genres: [] });
+  });
+
+  function fetchDetails(data: Record<string, unknown>) {
+    let details: unknown;
+    TestBed.inject(JikanSuggestionService)
+      .getAnimeDetails(7)
+      .subscribe((result) => (details = result));
+    TestBed.inject(HttpTestingController)
+      .expectOne('https://api.jikan.moe/v4/anime/7')
+      .flush({ data });
+    return details;
+  }
+
+  it.each([
+    ['24 min per ep', 24],
+    ['1 hr 55 min', 115],
+    ['2 hr', 120],
+    ['1 hr 1 min per ep', 61],
+    ['0 min', undefined],
+    ['30 sec per ep', undefined],
+    ['Unknown', undefined],
+    ['', undefined],
+    [24, undefined],
+    [null, undefined],
+    [undefined, undefined],
+  ])('reads the duration %j as %s minutes', (duration, runtimeMinutes) => {
+    expect(fetchDetails({ duration })).toEqual({ seasons: [], runtimeMinutes, genres: [] });
+  });
+
+  it('maps genre names and skips malformed ones', () => {
+    expect(
+      fetchDetails({ genres: [{ name: 'Action' }, null, { name: 3 }, { name: 'Sci-Fi' }] }),
+    ).toEqual({ seasons: [], genres: ['Action', 'Sci-Fi'] });
+    expect(fetchDetails({ genres: 'Action' })).toEqual({ seasons: [], genres: [] });
   });
 
   it('returns no suggestions for short queries and invalid ids', () => {

@@ -9,7 +9,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { SuggestionSource } from '../../models/suggestion.model';
+import { SuggestionSource } from '../../models/item.model';
 
 @Component({
   selector: 'app-search-provider-select',

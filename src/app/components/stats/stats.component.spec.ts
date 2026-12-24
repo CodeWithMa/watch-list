@@ -5,30 +5,38 @@ import { Item } from '../../models/item.model';
 import { WatchListService } from '../../services/watch-list.service';
 import { StatsComponent } from './stats.component';
 
+function createItem(overrides: Partial<Item>): Item {
+  return {
+    id: 'a',
+    type: 'series',
+    status: 'paused',
+    title: 'A',
+    groupId: 'ungrouped',
+    createdAt: '2026-01-01',
+    isAdult: false,
+    watchHistory: [],
+    ...overrides,
+  };
+}
+
+function renderSection(heading: string, items: Item[]) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: WatchListService, useValue: { items: signal(items), history: signal([]) } },
+    ],
+  });
+  const fixture = TestBed.createComponent(StatsComponent);
+  fixture.detectChanges();
+  const page = fixture.nativeElement as HTMLElement;
+  return [...page.querySelectorAll('section')].find(
+    (section) => section.querySelector('h2')?.textContent?.trim() === heading,
+  );
+}
+
 describe('StatsComponent recommendations', () => {
   function recommendationSection(watchHistory: Item['watchHistory']) {
-    const item: Item = {
-      id: 'a',
-      type: 'series',
-      status: 'paused',
-      title: 'A',
-      groupId: 'ungrouped',
-      createdAt: '2026-01-01',
-      isAdult: false,
-      watchHistory,
-    };
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: WatchListService, useValue: { items: signal([item]), history: signal([]) } },
-      ],
-    });
-    const fixture = TestBed.createComponent(StatsComponent);
-    fixture.detectChanges();
-    const page = fixture.nativeElement as HTMLElement;
-    return [...page.querySelectorAll('section')].find(
-      (section) => section.querySelector('h2')?.textContent?.trim() === 'Recommendations',
-    );
+    return renderSection('Recommendations', [createItem({ watchHistory })]);
   }
 
   it('shows the hit rate and the outcome counts', () => {
@@ -51,5 +59,46 @@ describe('StatsComponent recommendations', () => {
 
   it('hides the section while no recommendation was followed, dodged or rejected', () => {
     expect(recommendationSection([{ date: '2026-01-02', recommendedId: 'b' }])).toBeUndefined();
+  });
+});
+
+describe('StatsComponent watch time', () => {
+  const watchHistory = [{ date: '2026-01-02' }, { date: '2026-01-03' }];
+  const timed = createItem({
+    watchHistory,
+    details: { source: 'tmdb', id: 1, runtimeMinutes: 45, genres: ['Drama', 'Science Fiction'] },
+  });
+
+  function watchTimeText(items: Item[]) {
+    return renderSection('Watch Time', items)?.textContent?.replace(/\s+/g, ' ');
+  }
+
+  it('shows the estimated hours and the top genres with their hours', () => {
+    const text = watchTimeText([timed]);
+
+    expect(text).toContain('~1.5 Hours Watched (estimate)');
+    expect(text).toMatch(/Drama ?1\.5 h/);
+    expect(text).toMatch(/Sci-Fi ?1\.5 h/);
+    expect(text).not.toContain('no runtime');
+  });
+
+  it.each([
+    [1, '1 watched title has no runtime'],
+    [3, '3 watched titles have no runtime'],
+  ])('says that %i watched titles have no runtime', (count, message) => {
+    const untimed = Array.from({ length: count }, (_, index) =>
+      createItem({ id: `untimed-${index}`, watchHistory }),
+    );
+
+    expect(watchTimeText([timed, ...untimed])).toContain(message);
+  });
+
+  it('hides the section while no watched title has a runtime', () => {
+    expect(
+      renderSection('Watch Time', [
+        createItem({ watchHistory }),
+        createItem({ id: 'b', details: timed.details }),
+      ]),
+    ).toBeUndefined();
   });
 });
