@@ -16,3 +16,17 @@ export interface ProviderDetails {
   runtimeMinutes?: number;
   genres: string[];
 }
+
+export interface DetailCandidate {
+  source: 'anilist' | 'tmdb';
+  id: number;
+  names: string[];
+  type: ItemType;
+  year?: number;
+  startDate?: string;
+  posterUrl?: string;
+  isAdult: boolean;
+  isAnime: boolean;
+  runtimeMinutes?: number;
+  genres?: string[];
+}

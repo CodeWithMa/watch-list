@@ -40,7 +40,11 @@ export class SuggestionSearchService {
     return provider.search(trimmed);
   }
 
-  getDetails(ref: Pick<Suggestion, 'source' | 'id' | 'type'>): Observable<ProviderDetails | null> {
+  getDetails(ref: Pick<Suggestion, 'source' | 'id' | 'type'>) {
+    return this.loadDetails(ref).pipe(catchError(() => of(null)));
+  }
+
+  loadDetails(ref: Pick<Suggestion, 'source' | 'id' | 'type'>): Observable<ProviderDetails | null> {
     if (!Number.isInteger(ref.id) || ref.id < 1) {
       return of(null);
     }
@@ -49,23 +53,17 @@ export class SuggestionSearchService {
       return of(null);
     }
 
-    let details$: Observable<ProviderDetails | null>;
     switch (ref.source) {
       case 'jikan':
-        details$ = this.jikan.getAnimeDetails(ref.id);
-        break;
+        return this.jikan.getAnimeDetails(ref.id);
       case 'anilist':
-        details$ = this.anilist.getAnimeDetails(ref.id);
-        break;
+        return this.anilist.getAnimeDetails(ref.id);
       case 'tmdb':
-        details$ = isEpisodicType(ref.type)
+        return isEpisodicType(ref.type)
           ? this.tmdb.getSeriesDetails(ref.id)
           : this.tmdb.getMovieDetails(ref.id);
-        break;
       default:
         return of(null);
     }
-
-    return details$.pipe(catchError(() => of(null)));
   }
 }

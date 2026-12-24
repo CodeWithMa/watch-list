@@ -1,9 +1,10 @@
 import { Injectable, inject, computed } from '@angular/core';
 import { StorageService } from './storage.service';
-import { Item, ItemStatus, SeriesProgress } from '../models/item.model';
+import { Item, ItemDetails, ItemStatus, ReadonlyItem, SeriesProgress } from '../models/item.model';
 import { HistoryEntry } from '../models/storage.model';
 import { freezeReadModel } from '../models/readonly';
 import { DEFAULT_GROUP_ID, isEpisodicType } from '../domain/item.constants';
+import { lookupKey, needsDetails } from '../domain/detail-match';
 import { applyItemEdit, ItemEdit } from '../domain/item-edit';
 import { deferralReturnDate, isCurrentEpisode } from '../domain/availability-deferral';
 import { recommendForType } from '../domain/recommendation';
@@ -79,6 +80,17 @@ export class WatchListService {
       if (!Object.hasOwn(draft.groups, updated.groupId)) updated.groupId = DEFAULT_GROUP_ID;
       draft.items[itemId] = updated;
     }, edit.posterId);
+  }
+
+  fillDetails(lookups: { item: ReadonlyItem; details: ItemDetails }[]) {
+    return this.storageService.mutate((draft) =>
+      lookups.flatMap(({ item, details }) => {
+        const current = Object.hasOwn(draft.items, item.id) ? draft.items[item.id] : undefined;
+        if (!current || lookupKey(current) !== lookupKey(item) || !needsDetails(current)) return [];
+        current.details = structuredClone(details);
+        return [item.id];
+      }),
+    );
   }
 
   deleteItem(itemId: string) {

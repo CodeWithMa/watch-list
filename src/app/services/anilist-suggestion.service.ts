@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
-import { ProviderDetails, Suggestion } from '../models/suggestion.model';
+import { DetailCandidate, ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ItemType } from '../models/item.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import {
@@ -22,6 +22,10 @@ interface AnilistDetailsResponse {
   data?: {
     Media?: unknown;
   };
+}
+
+interface AnilistCandidatesResponse {
+  data?: Record<string, { media?: unknown } | null | undefined> | null;
 }
 
 interface AnilistMedia {
@@ -102,6 +106,33 @@ query ($id: Int) {
 }
 `;
 
+const candidatesQuery = (queries: { includeAdult: boolean }[]) => `
+query (${queries.map((_, index) => `$search${index}: String`).join(', ')}) {
+${queries
+  .map(
+    (
+      { includeAdult },
+      index,
+    ) => `  title${index}: Page(page: 1, perPage: ${SUGGESTION_PER_SOURCE_LIMIT}) {
+    media(search: $search${index}, type: ANIME, ${includeAdult ? '' : 'isAdult: false, '}sort: SEARCH_MATCH) {
+      ...candidate
+    }
+  }`,
+  )
+  .join('\n')}
+}
+fragment candidate on Media {
+  id
+  title { romaji english native }
+  isAdult
+  format
+  duration
+  genres
+  startDate { year month day }
+  coverImage { large }
+}
+`;
+
 @Injectable({
   providedIn: 'root',
 })
@@ -140,6 +171,59 @@ export class AnilistSuggestionService {
         { headers: ANILIST_HEADERS },
       )
       .pipe(map((response) => this.mapDetails(response.data?.Media)));
+  }
+
+  findCandidates(
+    queries: { title: string; includeAdult: boolean }[],
+  ): Observable<(DetailCandidate[] | null)[]> {
+    return this.http
+      .post<AnilistCandidatesResponse | null>(
+        ANILIST_URL,
+        {
+          query: candidatesQuery(queries),
+          variables: Object.fromEntries(
+            queries.map(({ title }, index) => [`search${index}`, title.trim()]),
+          ),
+        },
+        { headers: ANILIST_HEADERS },
+      )
+      .pipe(
+        map((response) =>
+          queries.map(({ includeAdult }, index) => {
+            const media = response?.data?.[`title${index}`]?.media;
+            if (!Array.isArray(media)) return null;
+            return media
+              .map((entry: unknown) => this.mapCandidate(entry))
+              .filter((candidate) => candidate !== null)
+              .filter((candidate) => includeAdult || !candidate.isAdult);
+          }),
+        ),
+      );
+  }
+
+  private mapCandidate(data: unknown): DetailCandidate | null {
+    if (!data || typeof data !== 'object') return null;
+
+    const media = data as AnilistMedia;
+    const id = parsePositiveInteger(media.id);
+    const type = this.mapType(media.format);
+    const names = this.extractTitles(media.title);
+    if (!id || !type || !names.length) return null;
+
+    const year = this.extractYear(media.startDate);
+    return {
+      source: 'anilist',
+      id,
+      names,
+      type,
+      year: year ? Number(year) : undefined,
+      startDate: this.extractDate(media.startDate),
+      posterUrl: this.extractImageUrl(media.coverImage),
+      isAdult: media.isAdult === true,
+      isAnime: true,
+      runtimeMinutes: parsePositiveInteger(media.duration),
+      genres: parseGenres(media.genres),
+    };
   }
 
   private mapResults(results: unknown[]): Suggestion[] {
@@ -223,17 +307,20 @@ export class AnilistSuggestionService {
   }
 
   private resolveTitle(title: unknown): string | null {
+    return this.extractTitles(title)[0] ?? null;
+  }
+
+  private extractTitles(title: unknown): string[] {
     if (!title || typeof title !== 'object') {
-      return null;
+      return [];
     }
     const candidate = title as AnilistTitle;
-    for (const lang of this.providerSettings.getTitlePreference()) {
-      const value = candidate[lang];
-      if (typeof value === 'string' && value.trim()) {
-        return value.trim();
-      }
-    }
-    return null;
+    return this.providerSettings
+      .getTitlePreference()
+      .map((lang) => candidate[lang])
+      .filter((value) => typeof value === 'string')
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
   }
 
   private extractYear(startDate: unknown): string | undefined {

@@ -331,4 +331,93 @@ describe('TmdbSuggestionService', () => {
 
     expect(errorStatus).toBe(401);
   });
+
+  describe('findCandidates', () => {
+    function find(
+      query: { title: string; type: 'series' | 'movie'; includeAdult: boolean },
+      response: object | null,
+    ) {
+      const outcome: { results?: unknown; error?: unknown } = {};
+      TestBed.inject(TmdbSuggestionService)
+        .findCandidates(query)
+        .subscribe({
+          next: (results) => (outcome.results = results),
+          error: (error: unknown) => (outcome.error = error),
+        });
+      const request = TestBed.inject(HttpTestingController).expectOne((req) =>
+        req.url.startsWith('https://api.themoviedb.org/3/search/'),
+      );
+      request.flush(response);
+      return { ...outcome, request: request.request };
+    }
+
+    it('searches series and recognises Asian animation as anime', () => {
+      const title = 'One "Piece" \\ & more';
+      const { request, results } = find(
+        { title, type: 'series', includeAdult: false },
+        {
+          results: [
+            {
+              id: 1,
+              name: 'One Piece',
+              original_name: 'ワンピース',
+              first_air_date: '1999-10-20',
+              poster_path: '/one.jpg',
+              genre_ids: [16, 35],
+              original_language: 'ja',
+            },
+            { id: 2, name: 'Live', genre_ids: [18], original_language: 'ja' },
+            { id: 3, name: 'Cartoon', genre_ids: [16], original_language: 'en' },
+          ],
+        },
+      );
+      expect(request.url).toBe('https://api.themoviedb.org/3/search/tv');
+      expect(request.params.get('query')).toBe(title);
+      expect(request.params.get('include_adult')).toBe('false');
+      expect(results).toEqual([
+        {
+          source: 'tmdb',
+          id: 1,
+          names: ['One Piece', 'ワンピース'],
+          type: 'series',
+          year: 1999,
+          startDate: '1999-10-20',
+          posterUrl: 'https://image.tmdb.org/t/p/w342/one.jpg',
+          isAdult: false,
+          isAnime: true,
+        },
+        expect.objectContaining({ id: 2, isAnime: false, year: undefined }),
+        expect.objectContaining({ id: 3, isAnime: false }),
+      ]);
+    });
+
+    it('searches movies by title and release date', () => {
+      const { request, results } = find(
+        { title: 'Heat', type: 'movie', includeAdult: false },
+        { results: [{ id: 1, title: 'Heat', original_title: 'Heat', release_date: '1995-12-15' }] },
+      );
+      expect(request.url).toBe('https://api.themoviedb.org/3/search/movie');
+      expect(results).toEqual([
+        expect.objectContaining({ type: 'movie', year: 1995, names: ['Heat', 'Heat'] }),
+      ]);
+    });
+
+    it.each([true, false])('handles adult results when they are included: %s', (includeAdult) => {
+      const { request, results } = find(
+        { title: 'Heat', type: 'movie', includeAdult },
+        { results: [{ id: 1, title: 'Heat', adult: true }] },
+      );
+      expect(request.params.get('include_adult')).toBe(String(includeAdult));
+      expect(results).toHaveLength(includeAdult ? 1 : 0);
+    });
+
+    it('drops malformed results and rejects a malformed response', () => {
+      const query = { title: 'Heat', type: 'movie' as const, includeAdult: false };
+      expect(
+        find(query, { results: [null, 'text', { id: 1 }, { id: -1, title: 'Heat' }] }).results,
+      ).toEqual([]);
+      expect(find(query, {}).error).toBeInstanceOf(Error);
+      expect(find(query, null).error).toBeInstanceOf(Error);
+    });
+  });
 });

@@ -422,4 +422,100 @@ describe('AnilistSuggestionService', () => {
 
     expect(overview).toBe(expectedOverview);
   });
+
+  describe('findCandidates', () => {
+    const media = (id: number, fields: object = {}) => ({
+      id,
+      title: { romaji: `Romaji ${id}`, english: `English ${id}`, native: '日本' },
+      format: 'TV',
+      duration: 24,
+      genres: ['Drama'],
+      startDate: { year: 2020, month: 4, day: 5 },
+      coverImage: { large: 'https://s4.anilist.co/cover.jpg' },
+      isAdult: false,
+      ...fields,
+    });
+
+    function find(queries: { title: string; includeAdult: boolean }[], response: object | null) {
+      let results: unknown;
+      TestBed.inject(AnilistSuggestionService)
+        .findCandidates(queries)
+        .subscribe((value) => (results = value));
+      const request = TestBed.inject(HttpTestingController).expectOne('https://graphql.anilist.co');
+      request.flush(response);
+      const body = request.request.body as { query: string; variables: Record<string, string> };
+      return { results, ...body };
+    }
+
+    it('looks up several titles in one request and maps complete candidates', () => {
+      const { results, variables } = find(
+        [
+          { title: ' First ', includeAdult: false },
+          { title: 'Second', includeAdult: false },
+        ],
+        { data: { title0: { media: [media(1)] }, title1: { media: [] } } },
+      );
+      expect(Object.values(variables)).toEqual(['First', 'Second']);
+      expect(results).toEqual([
+        [
+          {
+            source: 'anilist',
+            id: 1,
+            names: ['Romaji 1', 'English 1', '日本'],
+            type: 'series',
+            year: 2020,
+            startDate: '2020-04-05',
+            posterUrl: 'https://s4.anilist.co/cover.jpg',
+            isAdult: false,
+            isAnime: true,
+            runtimeMinutes: 24,
+            genres: ['Drama'],
+          },
+        ],
+        [],
+      ]);
+    });
+
+    it('sends titles with quotes and backslashes only as variables', () => {
+      const title = 'A "quoted" \\ title }';
+      const { query, variables } = find([{ title, includeAdult: false }], {
+        data: { title0: { media: [] } },
+      });
+      expect(Object.values(variables)).toEqual([title]);
+      expect(query).not.toContain('quoted');
+    });
+
+    it('returns adult results only for the titles that allow them', () => {
+      const adult = { media: [media(1, { isAdult: true })] };
+      const { results, query } = find(
+        [
+          { title: 'First', includeAdult: false },
+          { title: 'Second', includeAdult: true },
+        ],
+        { data: { title0: adult, title1: adult } },
+      );
+      expect(query.match(/isAdult: false/g)).toHaveLength(1);
+      expect(results).toEqual([[], [expect.objectContaining({ id: 1, isAdult: true })]]);
+    });
+
+    it('marks titles without a valid answer and drops malformed results', () => {
+      const queries = ['A', 'B', 'C'].map((title) => ({ title, includeAdult: false }));
+      const malformed = [null, 'text', media(0), media(2, { format: 'MUSIC' }), { id: 3 }];
+      expect(
+        find(queries, {
+          data: { title0: null, title1: { media: 'bad' }, title2: { media: malformed } },
+        }).results,
+      ).toEqual([null, null, []]);
+      expect(find(queries, { data: null }).results).toEqual([null, null, null]);
+      expect(find(queries, null).results).toEqual([null, null, null]);
+    });
+
+    it('keeps a result with unknown runtime, genres and date', () => {
+      const bare = media(4, { duration: null, genres: null, startDate: null, coverImage: null });
+      expect(
+        find([{ title: 'A', includeAdult: false }], { data: { title0: { media: [bare] } } })
+          .results,
+      ).toEqual([[expect.objectContaining({ id: 4, genres: [], year: undefined })]]);
+    });
+  });
 });

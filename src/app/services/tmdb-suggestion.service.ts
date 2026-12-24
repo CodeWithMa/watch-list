@@ -1,9 +1,11 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
-import { ProviderDetails, Suggestion } from '../models/suggestion.model';
+import { ItemType } from '../models/item.model';
+import { DetailCandidate, ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import { TmdbSettingsService } from './tmdb-settings.service';
+import { isEpisodicType } from '../domain/item.constants';
 import { getPosterUrl } from '../utils/tmdb-image.utils';
 import {
   SUGGESTION_MIN_QUERY_LENGTH,
@@ -26,7 +28,14 @@ interface TmdbSearchResult {
   poster_path?: unknown;
   popularity?: unknown;
   adult?: unknown;
+  original_title?: unknown;
+  original_name?: unknown;
+  original_language?: unknown;
+  genre_ids?: unknown;
 }
+
+const ANIMATION_GENRE_ID = 16;
+const ANIME_LANGUAGES: unknown[] = ['ja', 'zh', 'ko'];
 
 interface TmdbDetailsResponse {
   genres?: unknown;
@@ -81,6 +90,46 @@ export class TmdbSuggestionService {
         params,
       })
       .pipe(map((response) => this.mapResults(response.results ?? [])));
+  }
+
+  findCandidates({
+    title,
+    type,
+    includeAdult,
+  }: {
+    title: string;
+    type: ItemType;
+    includeAdult: boolean;
+  }): Observable<DetailCandidate[]> {
+    const requestOptions = this.createRequestOptions();
+    if (!requestOptions) return of([]);
+
+    let params = new HttpParams()
+      .set('query', title.trim())
+      .set('include_adult', String(includeAdult))
+      .set('language', 'en-US')
+      .set('page', '1');
+    if (requestOptions.apiKey) {
+      params = params.set('api_key', requestOptions.apiKey);
+    }
+
+    const endpoint = isEpisodicType(type) ? 'tv' : 'movie';
+    return this.http
+      .get<TmdbSearchResponse | null>(`https://api.themoviedb.org/3/search/${endpoint}`, {
+        headers: requestOptions.headers,
+        params,
+      })
+      .pipe(
+        map((response) => {
+          if (!Array.isArray(response?.results)) {
+            throw new Error('TMDB returned an invalid search response.');
+          }
+          return response.results
+            .map((result) => this.mapCandidate(result, endpoint))
+            .filter((candidate) => candidate !== null)
+            .filter((candidate) => includeAdult || !candidate.isAdult);
+        }),
+      );
   }
 
   getSeriesDetails(tmdbId: number) {
@@ -207,6 +256,41 @@ export class TmdbSuggestionService {
         getPosterUrl(typeof result.poster_path === 'string' ? result.poster_path : undefined) ??
         undefined,
       isAdult: result.adult === true,
+    };
+  }
+
+  private mapCandidate(data: unknown, endpoint: 'tv' | 'movie'): DetailCandidate | null {
+    if (!data || typeof data !== 'object') return null;
+
+    const result = data as TmdbSearchResult;
+    const [names, date] =
+      endpoint === 'tv'
+        ? [[result.name, result.original_name], result.first_air_date]
+        : [[result.title, result.original_title], result.release_date];
+    const id = parsePositiveInteger(result.id);
+    const knownNames = names
+      .filter((name) => typeof name === 'string')
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0);
+    if (!id || !knownNames.length) return null;
+
+    const startDate =
+      typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
+    return {
+      source: 'tmdb',
+      id,
+      names: knownNames,
+      type: endpoint === 'tv' ? 'series' : 'movie',
+      year: startDate ? Number(startDate.slice(0, 4)) : undefined,
+      startDate,
+      posterUrl:
+        getPosterUrl(typeof result.poster_path === 'string' ? result.poster_path : undefined) ??
+        undefined,
+      isAdult: result.adult === true,
+      isAnime:
+        Array.isArray(result.genre_ids) &&
+        result.genre_ids.includes(ANIMATION_GENRE_ID) &&
+        ANIME_LANGUAGES.includes(result.original_language),
     };
   }
 
