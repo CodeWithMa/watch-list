@@ -316,7 +316,7 @@ export class HomeComponent {
     return (
       this.watchListService
         .history()
-        .find((entry) => !entry.isDeleted && (!visibleIds || visibleIds.has(entry.itemId))) ?? null
+        .find((entry) => !visibleIds || visibleIds.has(entry.itemId)) ?? null
     );
   });
   readonly actions = new MutationFeedback(watchActionFailure);

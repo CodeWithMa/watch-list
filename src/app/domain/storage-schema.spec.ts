@@ -68,7 +68,7 @@ describe('safe supported domain data', () => {
     });
 
     expect(result.data.items).toEqual({ movie });
-    expect(result.dropped).toEqual({ groups: 0, items: 1, deletedItems: 0 });
+    expect(result.dropped).toEqual({ groups: 0, items: 1 });
   });
 
   it.each(['missing', 'toString', '__proto__'])(
@@ -79,7 +79,7 @@ describe('safe supported domain data', () => {
 
       expect(result.data.items['movie'].groupId).toBe(DEFAULT_GROUP_ID);
       expect(result).toMatchObject({
-        dropped: { groups: 0, items: 0, deletedItems: 0 },
+        dropped: { groups: 0, items: 0 },
         repairedGroupReferences: 1,
       });
       expect(input.items.movie.groupId).toBe(groupId);
@@ -95,23 +95,13 @@ describe('safe supported domain data', () => {
         alias: { ...movie, groupId: 'alias' },
         other: { ...movie, id: 'other', groupId: 'alias' },
       },
-      deletedItems: {
-        alias: {
-          itemId: 'movie',
-          itemTitle: 'Deleted',
-          itemType: 'movie',
-          watchHistory: [],
-          deletedAt: '2026-01-03',
-        },
-      },
     });
 
     expect(Object.keys(result.data.items)).toEqual(['movie', 'other']);
     expect(result.data.items['other'].groupId).toBe(DEFAULT_GROUP_ID);
     expect(Object.keys(result.data.groups)).toEqual([DEFAULT_GROUP_ID]);
-    expect(result.data.deletedItems).toEqual({});
     expect(result).toMatchObject({
-      dropped: { groups: 1, items: 1, deletedItems: 1 },
+      dropped: { groups: 1, items: 1 },
       repairedGroupReferences: 1,
     });
   });
@@ -184,34 +174,9 @@ describe('safe supported domain data', () => {
     const result = normalizeStorageData(legacy);
     expect(result.data.items).toEqual(legacy.items);
     expect(result).toMatchObject({
-      dropped: { groups: 0, items: 0, deletedItems: 0 },
+      dropped: { groups: 0, items: 0 },
       repairedGroupReferences: 0,
     });
-  });
-
-  it.each([
-    { itemTitle: ' ' },
-    { deletedAt: '2026-02-30' },
-    { watchHistory: [{ date: 'invalid' }] },
-    { watchHistory: [{ date: '2026-01-01', episode: 0 }] },
-  ])('quarantines unsafe deleted history %j', (fields) => {
-    const result = normalizeStorageData({
-      ...createDefaultStorageData(),
-      items: { movie },
-      deletedItems: {
-        bad: {
-          itemId: 'bad',
-          itemTitle: 'Deleted',
-          itemType: 'series',
-          deletedAt: '2026-01-01',
-          watchHistory: [],
-          ...fields,
-        },
-      },
-    });
-    expect(result.data.items).toEqual({ movie });
-    expect(result.data.deletedItems).toEqual({});
-    expect(result.dropped.deletedItems).toBe(1);
   });
 });
 
@@ -311,7 +276,7 @@ describe('season release delay storage schema', () => {
     expect(Object.keys(normalized.data.items)).toEqual(['m1']);
     expect(normalized.data.items['m1'].title).toBe('Movie');
     expect(normalized.data.groups[DEFAULT_GROUP_ID]).toBeDefined();
-    expect(normalized.dropped).toEqual({ groups: 0, items: 1, deletedItems: 0 });
+    expect(normalized.dropped).toEqual({ groups: 0, items: 1 });
   });
 
   it.each(['corrupt', 42, true, [], null])(
@@ -337,7 +302,7 @@ describe('season release delay storage schema', () => {
         episode: 3,
         seasons: [{ seasonNumber: 1, totalEpisodes: 12 }],
       });
-      expect(normalized.dropped).toEqual({ groups: 0, items: 1, deletedItems: 0 });
+      expect(normalized.dropped).toEqual({ groups: 0, items: 1 });
     },
   );
 
@@ -364,12 +329,12 @@ describe('season release delay storage schema', () => {
     const normalized = normalizeStorageData(payload);
 
     expect(normalized.data.items['m1'].groupId).toBe(DEFAULT_GROUP_ID);
-    expect(normalized.dropped).toEqual({ groups: 1, items: 0, deletedItems: 0 });
+    expect(normalized.dropped).toEqual({ groups: 1, items: 0 });
   });
 
   it('reports zero dropped records for clean data', () => {
     const normalized = normalizeStorageData(createDefaultStorageData());
 
-    expect(normalized.dropped).toEqual({ groups: 0, items: 0, deletedItems: 0 });
+    expect(normalized.dropped).toEqual({ groups: 0, items: 0 });
   });
 });

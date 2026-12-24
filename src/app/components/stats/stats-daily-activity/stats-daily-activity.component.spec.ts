@@ -11,13 +11,12 @@ describe('StatsDailyActivityComponent', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  function entry(date: Date, isDeleted = false): HistoryEntry {
+  function entry(date: Date): HistoryEntry {
     return {
       date: date.toISOString(),
       itemId: 'item-1',
       itemTitle: 'Example',
       itemType: 'movie',
-      isDeleted,
     };
   }
 
@@ -32,7 +31,7 @@ describe('StatsDailyActivityComponent', () => {
   it('shows local weekday/hour counts for Monday through Sunday', () => {
     const { element } = render([
       entry(new Date(2026, 9, 5, 18)),
-      entry(new Date(2026, 9, 12, 18), true),
+      entry(new Date(2026, 9, 12, 18)),
       entry(new Date(2026, 9, 13, 0, 30)),
     ]);
 

@@ -448,7 +448,6 @@ describe('RoundRobinService', () => {
       lastModifiedAt: '2026-04-01T10:00:00.000Z',
       groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
       items: Object.fromEntries(items.map((item) => [item.id, item])),
-      deletedItems: {},
     });
   }
 

@@ -709,7 +709,7 @@ function describeImportResult({
     (posterCleanupSkipped
       ? ' Poster cleanup was unavailable; unreferenced local files may remain and are excluded from exports.'
       : '');
-  const total = dropped.groups + dropped.items + dropped.deletedItems;
+  const total = dropped.groups + dropped.items;
   if (total === 0 && repairedGroupReferences === 0) {
     return `Data imported successfully${session}`;
   }

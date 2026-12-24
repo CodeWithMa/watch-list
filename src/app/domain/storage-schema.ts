@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DEFAULT_GROUP_ID } from './item.constants';
-import { CURRENT_SCHEMA_VERSION, DeletedItemHistory, StorageData } from '../models/storage.model';
+import { CURRENT_SCHEMA_VERSION, StorageData } from '../models/storage.model';
 import { Group } from '../models/group.model';
 import { Item } from '../models/item.model';
 
@@ -69,14 +69,6 @@ const GroupSchema = z.object({
   order: z.number(),
 });
 
-const DeletedItemHistorySchema = z.object({
-  itemId: NonblankStringSchema,
-  itemTitle: NonblankStringSchema,
-  itemType: ItemTypeSchema,
-  watchHistory: z.array(WatchHistoryEntrySchema),
-  deletedAt: DateSchema,
-});
-
 // external: z.record discards __proto__ before recovery can count it.
 const UntrustedRecordsSchema = z.custom<Record<string, unknown>>(isRecord);
 const StorageEnvelopeSchema = z.object({
@@ -84,7 +76,6 @@ const StorageEnvelopeSchema = z.object({
   lastModifiedAt: z.string(),
   groups: UntrustedRecordsSchema,
   items: UntrustedRecordsSchema,
-  deletedItems: UntrustedRecordsSchema.optional(),
 });
 type StorageEnvelope = z.infer<typeof StorageEnvelopeSchema>;
 
@@ -101,14 +92,12 @@ export function createDefaultStorageData(): StorageData {
       },
     },
     items: {},
-    deletedItems: {},
   };
 }
 
 export interface DroppedRecords {
   groups: number;
   items: number;
-  deletedItems: number;
 }
 
 export interface NormalizationReport {
@@ -176,17 +165,6 @@ function quarantineInvalidRecords(data: StorageEnvelope): NormalizationResult {
     }
   }
 
-  const deletedItems = new Map<string, DeletedItemHistory>();
-  let droppedDeleted = 0;
-  for (const [id, entry] of Object.entries(data.deletedItems ?? {})) {
-    const parsed = DeletedItemHistorySchema.safeParse(entry);
-    if (parsed.success && parsed.data.itemId === id) {
-      deletedItems.set(id, parsed.data);
-    } else {
-      droppedDeleted++;
-    }
-  }
-
   if (inputItemCount > 0 && items.size === 0) {
     throw new Error('Invalid migrated data');
   }
@@ -203,10 +181,9 @@ function quarantineInvalidRecords(data: StorageEnvelope): NormalizationResult {
     }
   }
 
-  if (droppedGroups + droppedItems + droppedDeleted > 0) {
+  if (droppedGroups + droppedItems > 0) {
     console.warn(
-      `Dropped ${droppedItems} invalid item(s), ${droppedGroups} invalid group(s), ` +
-        `${droppedDeleted} invalid deleted entr(ies) during storage normalization.`,
+      `Dropped ${droppedItems} invalid item(s), ${droppedGroups} invalid group(s) during storage normalization.`,
     );
   }
 
@@ -215,9 +192,8 @@ function quarantineInvalidRecords(data: StorageEnvelope): NormalizationResult {
       ...data,
       groups: Object.fromEntries(groups),
       items: Object.fromEntries(items),
-      deletedItems: Object.fromEntries(deletedItems),
     },
-    dropped: { groups: droppedGroups, items: droppedItems, deletedItems: droppedDeleted },
+    dropped: { groups: droppedGroups, items: droppedItems },
     repairedGroupReferences,
   };
 }
@@ -290,6 +266,10 @@ function migrateStorageData(data: StorageEnvelope) {
 
   if (migrated.schemaVersion < 11) {
     migrated.schemaVersion = 11;
+  }
+
+  if (migrated.schemaVersion < 12) {
+    migrated.schemaVersion = 12;
   }
 
   return migrated;

@@ -31,7 +31,6 @@ describe('StorageService', () => {
 
     expect(data.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(data.groups['ungrouped'].name).toBe('Ungrouped');
-    expect(data.deletedItems).toEqual({});
     expect(service.getInMemorySessionSignal()()).toBe(false);
   });
 
@@ -410,7 +409,6 @@ describe('StorageService', () => {
       lastModifiedAt: '2026-04-01T10:00:00.000Z',
       groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
       items: {},
-      deletedItems: {},
     });
 
     const secondService = createStorageService();
@@ -469,7 +467,6 @@ describe('StorageService', () => {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
       items: {},
-      deletedItems: {},
     });
     expect(error).toHaveBeenCalledWith('Failed to load stored watch-list data:', expect.any(Error));
   });
@@ -684,7 +681,7 @@ describe('StorageService', () => {
     database.close();
   });
 
-  it.each(['groups', 'items', 'deletedItems'] as const)(
+  it.each(['groups', 'items'] as const)(
     'backs up the original dataset when startup drops invalid %s',
     async (collection) => {
       const firstService = createStorageService();
@@ -710,6 +707,41 @@ describe('StorageService', () => {
       database.close();
     },
   );
+
+  it.each([
+    [
+      'valid records',
+      {
+        gone: {
+          itemId: 'gone',
+          itemTitle: 'Gone',
+          itemType: 'movie',
+          watchHistory: [{ date: '2026-01-02' }],
+          deletedAt: '2026-01-03',
+        },
+      },
+    ],
+    ['malformed records', { bad: { invalid: true } }],
+    ['a non-object value', 'corrupt'],
+    ['null', null],
+  ])('erases version 11 deleted history without a recovery backup: %s', async (_, deletedItems) => {
+    await createStorageService().initialize();
+    const database = await openTestDatabase();
+    const { items, ...rest } = dataWithMovie();
+    const watched = { movie: { ...items.movie, watchHistory: [{ date: '2026-01-01' }] } };
+    await writeRecord(database, { ...rest, items: watched, schemaVersion: 11, deletedItems });
+
+    const service = createStorageService();
+    await service.initialize();
+
+    const persisted = await readRecord<Record<string, unknown>>(database, 'watch-list-data');
+    expect(persisted).toMatchObject({ schemaVersion: 12 });
+    expect(persisted).not.toHaveProperty('deletedItems');
+    expect(persisted?.['items']).toEqual(watched);
+    expect(service.getData()).toEqual(persisted);
+    expect(await service.getRecoveryBackups()).toEqual([]);
+    database.close();
+  });
 
   it('backs up original persisted data before repairing a missing group without dropping records', async () => {
     const service = createStorageService();
@@ -752,7 +784,7 @@ describe('StorageService', () => {
 
     expect(recovered.getData().items).toEqual(valid.items);
     expect(recovered.getData().groups).toEqual(valid.groups);
-    expect(recovered.getData().deletedItems).toEqual({});
+    expect(recovered.getData()).not.toHaveProperty('deletedItems');
     const backups = await recovered.getRecoveryBackups();
     expect(backups).toHaveLength(1);
     await expect(recovered.getRecoveryBackupByKey(backups[0].key)).resolves.toEqual(raw);
@@ -918,7 +950,6 @@ describe('StorageService', () => {
     await reloadedService.initialize();
 
     const persisted = await readRecord<Record<string, unknown>>(database, 'watch-list-data');
-    expect(persisted?.['deletedItems']).toEqual({});
     expect(persisted?.['groups']).toMatchObject({
       ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 },
     });
@@ -1259,7 +1290,6 @@ describe('StorageService', () => {
                 case 'items':
                   return service.mutate((draft) => {
                     draft.items = dataWithMovie().items;
-                    draft.deletedItems = {};
                   });
                 case 'import':
                   return service.importData(snapshot);
@@ -1567,13 +1597,12 @@ describe('StorageService', () => {
         lastModifiedAt: '2026-04-01T10:00:00.000Z',
         groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
         items: {},
-        deletedItems: {},
       },
       [],
     );
 
     expect(result.data.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    expect(result.dropped).toEqual({ groups: 0, items: 0, deletedItems: 0 });
+    expect(result.dropped).toEqual({ groups: 0, items: 0 });
     expect(service.getSaveErrorSignal()()).toBeNull();
     expect(service.getInMemorySessionSignal()()).toBe(true);
   });

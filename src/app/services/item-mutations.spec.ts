@@ -131,17 +131,13 @@ describe('Settled item mutations', () => {
         progress: { episode: 2 },
         watchHistory: [{ episode: 1 }],
       });
-      expect(storage.getData().deletedItems).toEqual({});
       await expectReload(storage);
       await run();
       expect(watch.getItemById(item.id)?.title).toBe(
         command === 'delete' ? undefined : command === 'update' ? 'Updated' : 'Series',
       );
       expect(watch.items()).toHaveLength(command === 'add' ? 2 : command === 'delete' ? 0 : 1);
-      if (command === 'delete')
-        expect(storage.getData().deletedItems?.[item.id].watchHistory).toMatchObject([
-          { episode: 1 },
-        ]);
+      if (command === 'delete') expect(watch.getAllWatchHistory()).toEqual([]);
       await expectReload(storage);
     },
   );
@@ -157,7 +153,6 @@ describe('Settled item mutations', () => {
       await expect(edit).rejects.toThrow('no longer exists');
       await deletion;
       expect(watch.items()).toEqual([]);
-      expect(storage.getData().deletedItems?.[item.id].itemTitle).toBe('Series');
       await expectReload(storage);
     },
   );

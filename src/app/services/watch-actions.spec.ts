@@ -394,16 +394,7 @@ describe('Settled watch actions', () => {
               progress: { season: watchedSucceeds ? 3 : 1, episode: watchedSucceeds ? 1 : 2 },
             });
           expect(watch.getAllWatchHistory()).toMatchObject(
-            watchedSucceeds
-              ? [
-                  {
-                    itemId: 'series',
-                    season: 1,
-                    episode: 2,
-                    ...(deleted ? { isDeleted: true } : {}),
-                  },
-                ]
-              : [],
+            watchedSucceeds && !deleted ? [{ itemId: 'series', season: 1, episode: 2 }] : [],
           );
           await expectReload(storage);
         },
