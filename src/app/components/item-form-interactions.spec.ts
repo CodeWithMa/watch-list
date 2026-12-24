@@ -7,6 +7,7 @@ import { StorageService } from '../services/storage.service';
 import { WatchListService } from '../services/watch-list.service';
 import { controlStorageWrites, holdStorageWrite } from '../services/indexeddb-write.test-utils';
 import { createSuggestionProviders } from '../services/suggestion-search.test-utils';
+import type { ItemStatus } from '../models/item.model';
 import { AddItemComponent } from './add-item/add-item.component';
 import { ItemDetailComponent } from './item-detail/item-detail.component';
 import { GroupService } from '../services/group.service';
@@ -334,6 +335,107 @@ describe('Settled item form interactions', () => {
       await expectReload(storage);
     },
   );
+});
+
+describe('Delete confirmation', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  async function confirmDeletion(status: ItemStatus, watchCount: number) {
+    const context = await setup();
+    await seedSeries(context.storage);
+    const fixture = TestBed.createComponent(ItemDetailComponent);
+    fixture.detectChanges();
+    await context.storage.mutate((draft) => {
+      const item = draft.items['series'];
+      item.status = status;
+      item.watchHistory = Array.from({ length: watchCount }, (_, index) => ({
+        date: '2026-01-02',
+        season: 1,
+        episode: index + 1,
+      }));
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    button(root, 'Delete').click();
+    fixture.detectChanges();
+    const text = () => root.textContent?.replace(/\s+/g, ' ') ?? '';
+    return { ...context, fixture, root, text };
+  }
+
+  it.each([
+    ['not-started', 1, 'This also erases 1 watch entry.'],
+    ['in-progress', 12, 'This also erases 12 watch entries.'],
+    ['paused', 2, 'This also erases 2 watch entries.'],
+  ] as const)(
+    'offers dropping a %s title with %i watch entries and keeps its history',
+    async (status, watchCount, warning) => {
+      const { root, text, watch, storage, navigate } = await confirmDeletion(status, watchCount);
+      expect(text()).toContain(warning);
+      expect(text()).toContain('Dropped keeps the history.');
+
+      button(root, 'Mark as dropped').click();
+
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['/items']));
+      expect(watch.getItemById('series')?.status).toBe('dropped');
+      expect(watch.getAllWatchHistory()).toHaveLength(watchCount);
+      await expectReload(storage);
+    },
+  );
+
+  it.each(['completed', 'dropped'] as const)(
+    'only warns about the history of a %s title, then erases it',
+    async (status) => {
+      const { root, text, watch, storage, navigate } = await confirmDeletion(status, 3);
+      expect(text()).toContain('This also erases 3 watch entries.');
+      expect(text()).not.toContain('Dropped keeps the history.');
+      expect(button(root, 'Mark as dropped')).toBeUndefined();
+
+      button(root, 'Confirm Delete?').click();
+
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['/items']));
+      expect(watch.items()).toEqual([]);
+      expect(watch.getAllWatchHistory()).toEqual([]);
+      await expectReload(storage);
+    },
+  );
+
+  it('shows only the plain confirmation for a title without history', async () => {
+    const { root, text } = await confirmDeletion('in-progress', 0);
+    expect(button(root, 'Confirm Delete?')).toBeDefined();
+    expect(button(root, 'Cancel')).toBeDefined();
+    expect(text()).not.toContain('This also erases');
+    expect(button(root, 'Mark as dropped')).toBeUndefined();
+  });
+
+  it('hides the warning on cancel and changes nothing', async () => {
+    const { fixture, root, text, storage, navigate } = await confirmDeletion('in-progress', 2);
+    const before = storage.getData();
+    expect(text()).toContain('This also erases');
+
+    button(root, 'Cancel').click();
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('This also erases');
+    expect(button(root, 'Mark as dropped')).toBeUndefined();
+    expect(button(root, 'Delete')).toBeDefined();
+    expect(storage.getData()).toEqual(before);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed drop and allows a retry', async () => {
+    const { fixture, root, text, watch, navigate } = await confirmDeletion('in-progress', 2);
+    controlStorageWrites([false]);
+    button(root, 'Mark as dropped').click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text()).toContain('Unable to mark this item as dropped.');
+    });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(watch.getItemById('series')?.status).toBe('in-progress');
+
+    button(root, 'Mark as dropped').click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['/items']));
+    expect(watch.getItemById('series')?.status).toBe('dropped');
+  });
 });
 
 async function setup() {
