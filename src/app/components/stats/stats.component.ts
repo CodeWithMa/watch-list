@@ -255,38 +255,6 @@ import { StatsDailyActivityComponent } from './stats-daily-activity/stats-daily-
               </div>
             </div>
           </section>
-
-          <section>
-            <h2 class="section-title">Watch Patterns</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="card p-4">
-                <h3
-                  class="m-0 mb-3 text-sm font-medium text-light-font-secondary dark:text-dark-font-secondary"
-                >
-                  Most Active Day
-                </h3>
-                <div class="text-xl font-semibold text-accent-primary mb-1">
-                  {{ mostActiveDay() }}
-                </div>
-                <div class="text-xs text-light-font-muted dark:text-dark-font-muted">
-                  {{ mostActiveDayCount() }} entries
-                </div>
-              </div>
-              <div class="card p-4">
-                <h3
-                  class="m-0 mb-3 text-sm font-medium text-light-font-secondary dark:text-dark-font-secondary"
-                >
-                  Most Active Time
-                </h3>
-                <div class="text-xl font-semibold text-accent-primary mb-1">
-                  {{ mostActiveTimeOfDay() }}
-                </div>
-                <div class="text-xs text-light-font-muted dark:text-dark-font-muted">
-                  {{ mostActiveTimeOfDayCount() }} entries
-                </div>
-              </div>
-            </div>
-          </section>
         </div>
       }
     </div>
@@ -311,8 +279,4 @@ export class StatsComponent {
   totalDaysWatched = this.statsService.totalDaysWatched;
   currentStreak = this.statsService.currentStreak;
   longestStreak = this.statsService.longestStreak;
-  mostActiveDay = this.statsService.mostActiveDay;
-  mostActiveDayCount = this.statsService.mostActiveDayCount;
-  mostActiveTimeOfDay = this.statsService.mostActiveTimeOfDay;
-  mostActiveTimeOfDayCount = this.statsService.mostActiveTimeOfDayCount;
 }
