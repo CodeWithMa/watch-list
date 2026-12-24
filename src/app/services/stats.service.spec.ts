@@ -103,25 +103,19 @@ describe('StatsService', () => {
     expect(stats.currentStreak()).toBe(0);
   });
 
-  it('buckets watches into morning, afternoon, evening and night', () => {
-    const stats = setup(
-      [],
-      [
-        watchedAt(new Date(2026, 10, 20, 6)),
-        watchedAt(new Date(2026, 10, 20, 13)),
-        watchedAt(new Date(2026, 10, 20, 19)),
-        watchedAt(new Date(2026, 10, 20, 23)),
-        watchedAt(new Date(2026, 10, 21, 2)),
-      ],
-    );
+  it('leaves completed movies without history out of the average time to complete', () => {
+    const watched = {
+      ...item('m1', 'movie', 'completed'),
+      watchHistory: [{ date: '2026-01-11T00:00:00.000Z' }],
+    };
+    const stats = setup([watched, item('m2', 'movie', 'completed')], []);
 
-    expect(stats.mostActiveTimeOfDay()).toBe('Night');
-    expect(stats.mostActiveTimeOfDayCount()).toBe(2);
+    expect(stats.avgTimeToComplete()).toBe('10 days');
   });
 
-  it('reports no active time of day without history', () => {
-    const stats = setup([], []);
+  it('reports no average time to complete when no completed movie has history', () => {
+    const stats = setup([item('m1', 'movie', 'completed')], []);
 
-    expect(stats.mostActiveTimeOfDay()).toBe('—');
+    expect(stats.avgTimeToComplete()).toBe('N/A');
   });
 });

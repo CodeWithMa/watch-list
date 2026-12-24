@@ -122,8 +122,6 @@ describe('normalized collections at domain consumer boundaries', () => {
       expect(stats.totalDaysWatched()).toBe(3);
       expect(stats.longestStreak()).toBe(1);
       expect(Number.isFinite(stats.currentStreak())).toBe(true);
-      expect(Number.isFinite(stats.mostActiveDayCount())).toBe(true);
-      expect(Number.isFinite(stats.mostActiveTimeOfDayCount())).toBe(true);
     },
   );
 

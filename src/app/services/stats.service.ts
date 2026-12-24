@@ -68,14 +68,13 @@ export class StatsService {
   });
 
   avgTimeToComplete = computed(() => {
-    const completed = this.items().filter((i) => i.type === 'movie' && i.status === 'completed');
+    const completed = this.items().filter(
+      (i) => i.type === 'movie' && i.status === 'completed' && i.watchHistory.length > 0,
+    );
     if (completed.length === 0) return 'N/A';
     const totalMs = completed.reduce((sum, item) => {
       const created = new Date(item.createdAt).getTime();
-      const lastWatch =
-        item.watchHistory.length > 0
-          ? new Date(item.watchHistory[item.watchHistory.length - 1].date).getTime()
-          : created;
+      const lastWatch = new Date(item.watchHistory[item.watchHistory.length - 1].date).getTime();
       return sum + (lastWatch - created);
     }, 0);
     const avgDays = totalMs / completed.length / (1000 * 60 * 60 * 24);
@@ -142,56 +141,4 @@ export class StatsService {
 
     return longest;
   }
-
-  private dayOfWeekCounts = computed(() => {
-    const counts = new Array(7).fill(0);
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    for (const entry of this.history()) {
-      const day = new Date(entry.date).getDay();
-      counts[day]++;
-    }
-    return { counts, dayNames };
-  });
-
-  mostActiveDay = computed(() => {
-    const { counts, dayNames } = this.dayOfWeekCounts();
-    const max = Math.max(...counts);
-    if (max === 0) return '—';
-    return dayNames[counts.indexOf(max)];
-  });
-
-  mostActiveDayCount = computed(() => {
-    const { counts } = this.dayOfWeekCounts();
-    return Math.max(...counts);
-  });
-
-  private timeOfDayCounts = computed(() => {
-    const periods = { Morning: 0, Afternoon: 0, Evening: 0, Night: 0 };
-    for (const entry of this.history()) {
-      const hour = new Date(entry.date).getHours();
-      if (hour >= 6 && hour < 12) periods.Morning++;
-      else if (hour >= 12 && hour < 18) periods.Afternoon++;
-      else if (hour >= 18 && hour < 22) periods.Evening++;
-      else periods.Night++;
-    }
-    return periods;
-  });
-
-  mostActiveTimeOfDay = computed(() => {
-    const periods = this.timeOfDayCounts();
-    let maxKey = '—';
-    let maxVal = 0;
-    for (const [key, val] of Object.entries(periods)) {
-      if (val > maxVal) {
-        maxVal = val;
-        maxKey = key;
-      }
-    }
-    return maxKey;
-  });
-
-  mostActiveTimeOfDayCount = computed(() => {
-    const periods = this.timeOfDayCounts();
-    return Math.max(...Object.values(periods));
-  });
 }
