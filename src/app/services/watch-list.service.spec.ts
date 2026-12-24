@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { WatchListService } from './watch-list.service';
 import { StorageService } from './storage.service';
 import { Item } from '../models/item.model';
-import { CURRENT_SCHEMA_VERSION, DeletedItemHistory } from '../models/storage.model';
+import { CURRENT_SCHEMA_VERSION } from '../models/storage.model';
 import { IDBFactory } from 'fake-indexeddb';
 import { vi } from 'vitest';
 import { RoundRobinService } from './round-robin.service';
@@ -272,33 +272,30 @@ describe('WatchListService', () => {
   });
 
   describe('deleteItem', () => {
-    it('moves the item to deletedItems with its watch history', async () => {
+    it('removes the item and its watch history, live and after reload', async () => {
+      const kept = createItem({ id: 'kept', watchHistory: [{ date: '2026-01-02T10:00:00.000Z' }] });
       const item = createItem({
         id: 'i1',
         title: 'Gone',
         type: 'series',
         watchHistory: [{ date: '2026-01-01T10:00:00.000Z', season: 1, episode: 2 }],
       });
-      await saveData({ items: { i1: item } });
+      await saveData({ items: { i1: item, kept } });
 
       await service.deleteItem('i1');
 
-      const data = storageService.getData();
-      expect(data.items['i1']).toBeUndefined();
-      expect(data.deletedItems?.['i1']).toMatchObject({
-        itemId: 'i1',
-        itemTitle: 'Gone',
-        itemType: 'series',
-        watchHistory: [{ date: '2026-01-01T10:00:00.000Z', season: 1, episode: 2 }],
-      });
-      expect(data.deletedItems?.['i1'].deletedAt).toBeDefined();
+      expect(service.items().map((i) => i.id)).toEqual(['kept']);
+      expect(service.getAllWatchHistory().map((entry) => entry.itemId)).toEqual(['kept']);
+      const reloaded = TestBed.runInInjectionContext(() => new StorageService());
+      await reloaded.initialize();
+      expect(reloaded.getData()).toEqual(storageService.getData());
+      expect(JSON.stringify(reloaded.getData())).not.toContain('Gone');
     });
 
     it('does nothing when the item does not exist', async () => {
       await saveData({ items: {} });
       await service.deleteItem('missing');
       expect(storageService.getItems()).toEqual([]);
-      expect(storageService.getData().deletedItems).toEqual({});
     });
   });
 
@@ -359,7 +356,6 @@ describe('WatchListService', () => {
         lastModifiedAt: '2026-04-01T10:00:00.000Z',
         groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
         items: { 'series-1': item },
-        deletedItems: {},
       });
 
       await service.markWatched('series-1');
@@ -394,7 +390,6 @@ describe('WatchListService', () => {
         lastModifiedAt: '2026-04-01T10:00:00.000Z',
         groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
         items: { 'series-2': item },
-        deletedItems: {},
       });
 
       await service.markWatched('series-2');
@@ -429,7 +424,6 @@ describe('WatchListService', () => {
         lastModifiedAt: '2026-04-01T10:00:00.000Z',
         groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
         items: { 'series-3': item },
-        deletedItems: {},
       });
 
       await service.markWatched('series-3');
@@ -675,32 +669,15 @@ describe('WatchListService', () => {
   });
 
   describe('getAllWatchHistory', () => {
-    it('combines active and deleted item history sorted newest first', async () => {
+    it('combines the history of all items sorted newest first', async () => {
       await saveData({
         items: {
-          active: createItem({
-            id: 'active',
-            title: 'Active',
-            watchHistory: [{ date: '2026-03-01T10:00:00.000Z' }],
-          }),
-        },
-        deletedItems: {
-          deleted: {
-            itemId: 'deleted',
-            itemTitle: 'Deleted',
-            itemType: 'movie',
-            watchHistory: [{ date: '2026-04-01T10:00:00.000Z' }],
-            deletedAt: '2026-04-02T10:00:00.000Z',
-          },
+          older: createItem({ id: 'older', watchHistory: [{ date: '2026-03-01T10:00:00.000Z' }] }),
+          newer: createItem({ id: 'newer', watchHistory: [{ date: '2026-04-01T10:00:00.000Z' }] }),
         },
       });
 
-      const history = service.getAllWatchHistory();
-
-      expect(history).toHaveLength(2);
-      expect(history[0].itemId).toBe('deleted');
-      expect(history[0].isDeleted).toBe(true);
-      expect(history[1].itemId).toBe('active');
+      expect(service.getAllWatchHistory().map((entry) => entry.itemId)).toEqual(['newer', 'older']);
     });
   });
 
@@ -755,16 +732,12 @@ describe('WatchListService', () => {
     });
   });
 
-  function saveData(data?: {
-    items?: Record<string, Item>;
-    deletedItems?: Record<string, DeletedItemHistory>;
-  }) {
+  function saveData(data?: { items?: Record<string, Item> }) {
     return storageService.replaceData({
       schemaVersion: 3,
       lastModifiedAt: '2026-04-01T10:00:00.000Z',
       groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
       items: data?.items ?? {},
-      deletedItems: data?.deletedItems ?? {},
     });
   }
 

@@ -44,7 +44,7 @@ test('add a series, watch an episode, and delete the series', async ({ page }) =
   await expect(page).toHaveURL(/\/items$/);
   await expect(page.getByText('No items found')).toBeVisible();
   await nav.getByRole('link', { name: 'History' }).click();
-  await expect(page.getByText(`${title} (deleted)`)).toBeVisible();
+  await expect(page.getByText('No watch history yet.')).toBeVisible();
 
   expect(problems).toEqual([]);
 });

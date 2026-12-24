@@ -16,7 +16,7 @@ import { CURRENT_SCHEMA_VERSION } from '../../models/storage.model';
 
 const CLEAN_IMPORT: ImportReport = {
   durability: 'persistent',
-  dropped: { groups: 0, items: 0, deletedItems: 0 },
+  dropped: { groups: 0, items: 0 },
   repairedGroupReferences: 0,
 };
 
@@ -546,7 +546,7 @@ describe('SettingsComponent', () => {
     const exportService = TestBed.inject(ImportExportService);
     vi.mocked(exportService.importData).mockResolvedValue({
       durability: 'persistent',
-      dropped: { groups: 1, items: 2, deletedItems: 0 },
+      dropped: { groups: 1, items: 2 },
       repairedGroupReferences: 0,
     });
     const fixture = TestBed.createComponent(SettingsComponent);

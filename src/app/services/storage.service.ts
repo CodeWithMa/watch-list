@@ -731,8 +731,8 @@ function validateSaveData(data: StorageData) {
 }
 
 function requiresRecovery(report: NormalizationReport) {
-  const { groups, items, deletedItems } = report.dropped;
-  return groups + items + deletedItems + report.repairedGroupReferences > 0;
+  const { groups, items } = report.dropped;
+  return groups + items + report.repairedGroupReferences > 0;
 }
 
 function storageDataEqual(

@@ -78,15 +78,6 @@ export class WatchListService {
   deleteItem(itemId: string) {
     return this.storageService.mutate((draft) => {
       if (!Object.hasOwn(draft.items, itemId)) return;
-      const removed = draft.items[itemId];
-      draft.deletedItems ??= {};
-      draft.deletedItems[itemId] = {
-        itemId,
-        itemTitle: removed.title,
-        itemType: removed.type,
-        watchHistory: removed.watchHistory,
-        deletedAt: new Date().toISOString(),
-      };
       delete draft.items[itemId];
     });
   }
@@ -244,18 +235,6 @@ export class WatchListService {
           itemId: item.id,
           itemTitle: item.title,
           itemType: item.type,
-        });
-      }
-    }
-
-    for (const deleted of Object.values(data.deletedItems ?? {})) {
-      for (const entry of deleted.watchHistory) {
-        history.push({
-          ...entry,
-          itemId: deleted.itemId,
-          itemTitle: deleted.itemTitle,
-          itemType: deleted.itemType,
-          isDeleted: true,
         });
       }
     }

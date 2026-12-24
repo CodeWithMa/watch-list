@@ -141,15 +141,6 @@ describe('Discussion links across screens', () => {
         isAdult: false,
         watchHistory: [{ date: '2026-11-08', season: 1, episode: 1 }],
       };
-      draft.deletedItems = {
-        deleted: {
-          itemId: 'deleted',
-          itemTitle: 'Deleted series',
-          itemType: 'series',
-          deletedAt: '2026-11-11',
-          watchHistory: [{ date: '2026-11-11' }],
-        },
-      };
     });
     const providers = TestBed.inject(ProviderSettingsService);
     providers.setAdultDisplayMode('hide');
@@ -177,19 +168,17 @@ describe('Discussion links across screens', () => {
     );
   });
 
-  it('renders deleted and incomplete history without inventing episode numbers', async () => {
-    const { storage, settings, watch } = await setup();
+  it('renders incomplete history without inventing episode numbers', async () => {
+    const { storage, settings } = await setup();
     await storage.mutate((draft) => {
       draft.items['series'].watchHistory.push({ date: '2026-01-01', season: 2 });
     });
-    await watch.deleteItem('series');
     const fixture = TestBed.createComponent(WatchHistoryComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-discussion-link a')).toBeNull();
     settings.setEnabled(true);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).toContain('(deleted)');
     expect(root.querySelector('app-discussion-link a')?.getAttribute('href')).toBe(
       'https://www.google.com/search?q=reddit%20Dexter%20Resurrection%20',
     );

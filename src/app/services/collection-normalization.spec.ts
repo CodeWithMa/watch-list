@@ -93,7 +93,7 @@ describe('normalized collections at domain consumer boundaries', () => {
           TestBed.inject(ImportExportService).importData(jsonFile(payload)),
         ).resolves.toEqual({
           durability: 'persistent',
-          dropped: { groups: 1, items: 2, deletedItems: 1 },
+          dropped: { groups: 1, items: 2 },
           repairedGroupReferences: 1,
         });
       }
@@ -106,10 +106,10 @@ describe('normalized collections at domain consumer boundaries', () => {
         seasons: [{ seasonNumber: 1, totalEpisodes: 12 }],
       });
       const history = TestBed.inject(WatchListService).getAllWatchHistory();
-      expect(history).toHaveLength(3);
+      expect(history).toHaveLength(2);
       const groups = groupHistoryEntries(history);
-      expect(groups).toHaveLength(3);
-      expect(groups.flatMap((group) => group.entries)).toHaveLength(3);
+      expect(groups).toHaveLength(2);
+      expect(groups.flatMap((group) => group.entries)).toHaveLength(2);
       expect(JSON.stringify(groups)).not.toMatch(/Invalid Date|NaN/);
       expect(TestBed.inject(RoundRobinService).nextSeries()?.id).toBe('series');
       expect(TestBed.inject(RoundRobinService).nextMovie()).toBeNull();
@@ -119,9 +119,38 @@ describe('normalized collections at domain consumer boundaries', () => {
       expect(stats.totalEpisodesWatched()).toBe(1);
       expect(stats.avgEpisodesPerActiveSeries()).toBe('1.0');
       expect(stats.avgTimeToComplete()).toBe('1 day');
-      expect(stats.totalDaysWatched()).toBe(3);
+      expect(stats.totalDaysWatched()).toBe(2);
       expect(stats.longestStreak()).toBe(1);
       expect(Number.isFinite(stats.currentStreak())).toBe(true);
+    },
+  );
+
+  it.each(['raw', 'portable'])(
+    'imports an older %s backup without its deleted history or reporting dropped records',
+    async (format) => {
+      const storage = TestBed.inject(StorageService);
+      await storage.initialize();
+      const { items, deletedItems } = legacyRecoveryFixture();
+      const data = {
+        ...createDefaultStorageData(),
+        schemaVersion: 11,
+        items: { movie: { ...items.movie, groupId: 'ungrouped', isAdult: false } },
+        deletedItems,
+      };
+
+      await expect(
+        TestBed.inject(ImportExportService).importData(
+          jsonFile(format === 'raw' ? data : { data, images: [] }),
+        ),
+      ).resolves.toEqual({
+        durability: 'persistent',
+        dropped: { groups: 0, items: 0 },
+        repairedGroupReferences: 0,
+      });
+
+      const history = TestBed.inject(WatchListService).getAllWatchHistory();
+      expect(history.map((entry) => entry.itemId)).toEqual(['movie']);
+      expect(storage.getData()).not.toHaveProperty('deletedItems');
     },
   );
 

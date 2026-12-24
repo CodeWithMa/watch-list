@@ -301,7 +301,6 @@ describe('GroupService', () => {
         ...data?.groups,
       },
       items: data?.items ?? {},
-      deletedItems: data?.deletedItems ?? {},
     });
   }
 

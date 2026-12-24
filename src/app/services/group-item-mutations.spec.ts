@@ -62,7 +62,6 @@ describe('Group and item mutation coexistence', () => {
               movieGroup: data.items['movie'].groupId,
               createdGroupExists: createdId ? Object.hasOwn(data.groups, createdId) : undefined,
               targetTitle: data.items['target']?.title,
-              deletedTitle: data.deletedItems?.['target']?.itemTitle,
               itemCount: Object.keys(data.items).length,
             };
           };
@@ -75,7 +74,6 @@ describe('Group and item mutation coexistence', () => {
             createdGroupExists: groupAction === 'create' ? true : undefined,
             targetTitle:
               itemAction === 'delete' ? undefined : itemAction === 'update' ? 'After' : 'Before',
-            deletedTitle: itemAction === 'delete' ? 'Before' : undefined,
             itemCount: itemAction === 'add' ? 3 : itemAction === 'delete' ? 1 : 2,
           };
           expect({ live: summarize(storage), reloaded: summarize(reloaded) }).toEqual({
@@ -122,9 +120,6 @@ describe('Group and item mutation coexistence', () => {
           );
           expect(Object.values(data.items).find((item) => item.title === 'Added')?.groupId).toBe(
             action === 'add' && itemSucceeds ? (groupSucceeds ? 'ungrouped' : 'films') : undefined,
-          );
-          expect(data.deletedItems?.['movie']?.itemTitle).toBe(
-            action === 'delete' && itemSucceeds ? 'In Films' : undefined,
           );
           const reloaded = TestBed.runInInjectionContext(() => new StorageService());
           await reloaded.initialize();

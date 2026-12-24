@@ -320,7 +320,7 @@ describe('ImportExportService', () => {
       storageService.getData.mockReturnValue(createDefaultStorageData());
       storageService.importDataWithImages.mockResolvedValue({
         durability: 'persistent',
-        dropped: { groups: 0, items: 0, deletedItems: 0 },
+        dropped: { groups: 0, items: 0 },
         repairedGroupReferences: 0,
       });
       const settings = TestBed.inject(DiscussionSettingsService);
@@ -346,7 +346,7 @@ describe('ImportExportService', () => {
       async (preferences) => {
         storageService.importDataWithImages.mockResolvedValue({
           durability: 'persistent',
-          dropped: { groups: 0, items: 0, deletedItems: 0 },
+          dropped: { groups: 0, items: 0 },
           repairedGroupReferences: 0,
         });
         const settings = TestBed.inject(DiscussionSettingsService);
@@ -390,7 +390,7 @@ describe('ImportExportService', () => {
       imageStorage.parseExportedImages.mockResolvedValue([]);
       storageService.importDataWithImages.mockResolvedValue({
         durability: 'persistent',
-        dropped: { groups: 0, items: 0, deletedItems: 0 },
+        dropped: { groups: 0, items: 0 },
         repairedGroupReferences: 0,
       });
 
@@ -406,7 +406,7 @@ describe('ImportExportService', () => {
       imageStorage.parseExportedImages.mockResolvedValue(parsedImages);
       storageService.importDataWithImages.mockResolvedValue({
         durability: 'persistent',
-        dropped: { groups: 0, items: 0, deletedItems: 0 },
+        dropped: { groups: 0, items: 0 },
         repairedGroupReferences: 0,
       });
 
@@ -442,7 +442,7 @@ describe('ImportExportService', () => {
       imageStorage.parseExportedImages.mockResolvedValue([]);
       storageService.importDataWithImages.mockResolvedValue({
         durability: 'persistent',
-        dropped: { groups: 0, items: 0, deletedItems: 0 },
+        dropped: { groups: 0, items: 0 },
         repairedGroupReferences: 0,
       });
 
@@ -467,7 +467,7 @@ describe('ImportExportService', () => {
       imageStorage.parseExportedImages.mockResolvedValue([]);
       storageService.importDataWithImages.mockResolvedValue({
         durability: 'persistent',
-        dropped: { groups: 0, items: 0, deletedItems: 0 },
+        dropped: { groups: 0, items: 0 },
         repairedGroupReferences: 0,
       });
 
@@ -494,7 +494,7 @@ describe('ImportExportService', () => {
       const file = mockFile(JSON.stringify(payload));
       storageService.importDataWithImages.mockResolvedValue({
         durability: 'persistent',
-        dropped: { groups: 0, items: 0, deletedItems: 0 },
+        dropped: { groups: 0, items: 0 },
         repairedGroupReferences: 0,
       });
       imageStorage.parseExportedImages.mockResolvedValue([]);
@@ -511,7 +511,7 @@ describe('ImportExportService', () => {
 
     it('returns the omissions and repairs from the storage service', async () => {
       const file = mockFile(JSON.stringify({ data: { items: [] }, images: [] }));
-      const dropped = { groups: 1, items: 2, deletedItems: 0 };
+      const dropped = { groups: 1, items: 2 };
       imageStorage.parseExportedImages.mockResolvedValue([]);
       const report = { dropped, repairedGroupReferences: 3, durability: 'session-only' };
       storageService.importDataWithImages.mockResolvedValue(report);
@@ -539,7 +539,7 @@ describe('ImportExportService', () => {
       const file = mockFile(JSON.stringify(payload));
       storageService.importDataWithImages.mockResolvedValue({
         durability: 'persistent',
-        dropped: { groups: 0, items: 0, deletedItems: 0 },
+        dropped: { groups: 0, items: 0 },
         repairedGroupReferences: 0,
       });
       imageStorage.parseExportedImages.mockResolvedValue([]);

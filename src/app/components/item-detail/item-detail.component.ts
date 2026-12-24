@@ -20,7 +20,10 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
   imports: [ItemFormComponent, RouterLink, ConflictRecoveryComponent],
   template: `
     <div>
-      <app-conflict-recovery [disabled]="mutation.busy()" (recovered)="mutation.error.set(null)" />
+      <app-conflict-recovery
+        [disabled]="mutation.busy()"
+        (recovered)="mutation.error.set(null); confirmDelete.set(false)"
+      />
       @if (itemSnapshot()) {
         <div>
           <div class="flex justify-between items-center mb-5">
@@ -55,6 +58,27 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
               }
             </div>
           </div>
+          @if (confirmDelete() && watchCount()) {
+            <div class="flex flex-wrap items-center gap-2 mb-5 text-sm">
+              <p class="m-0">
+                This also erases {{ watchCount() }}
+                {{ watchCount() === 1 ? 'watch entry' : 'watch entries' }}.
+                @if (canDrop()) {
+                  Dropped keeps the history.
+                }
+              </p>
+              @if (canDrop()) {
+                <button
+                  type="button"
+                  [disabled]="mutation.busy()"
+                  (click)="markDropped()"
+                  class="btn"
+                >
+                  Mark as dropped
+                </button>
+              }
+            </div>
+          }
           @if (!itemExists()) {
             <p role="alert" class="text-accent-danger">
               This item was deleted while you were editing. Your draft cannot be saved.
@@ -100,9 +124,15 @@ export class ItemDetailComponent {
     ),
     { initialValue: null },
   );
-  readonly itemExists = computed(() =>
-    this.watchListService.items().some((item) => item.id === this.itemSnapshot()?.id),
+  private readonly liveItem = computed(() =>
+    this.watchListService.items().find((item) => item.id === this.itemSnapshot()?.id),
   );
+  readonly itemExists = computed(() => this.liveItem() !== undefined);
+  readonly watchCount = computed(() => this.liveItem()?.watchHistory.length ?? 0);
+  readonly canDrop = computed(() => {
+    const status = this.liveItem()?.status;
+    return status === 'not-started' || status === 'in-progress' || status === 'paused';
+  });
   readonly formValue = computed(() => {
     const currentItem = this.itemSnapshot();
     return currentItem ? createItemFormValue(currentItem) : createDefaultItemFormValue();
@@ -137,6 +167,16 @@ export class ItemDetailComponent {
     const result = await this.mutation.run(
       () => this.watchListService.deleteItem(currentItem.id),
       'Unable to delete this item.',
+    );
+    if (result) this.router.navigate(['/items']);
+  }
+
+  async markDropped(): Promise<void> {
+    const currentItem = this.itemSnapshot();
+    if (!currentItem) return;
+    const result = await this.mutation.run(
+      () => this.watchListService.markDropped(currentItem.id),
+      'Unable to mark this item as dropped.',
     );
     if (result) this.router.navigate(['/items']);
   }
