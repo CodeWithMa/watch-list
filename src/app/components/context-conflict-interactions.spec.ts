@@ -152,6 +152,67 @@ describe('Conflict recovery interactions', () => {
     });
   });
 
+  it('asks for a new delete confirmation after refreshing a conflict', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: of(convertToParamMap({ id: 'series' })) },
+        },
+        ...createSuggestionProviders().providers,
+      ],
+    });
+    const storage = TestBed.inject(StorageService);
+    await storage.initialize();
+    await storage.mutate((draft) => {
+      draft.items['series'] = {
+        id: 'series',
+        title: 'Original series',
+        type: 'series',
+        status: 'in-progress',
+        groupId: 'ungrouped',
+        createdAt: '2026-01-01',
+        isAdult: false,
+        watchHistory: [],
+        progress: { season: 1, episode: 1, seasons: [{ seasonNumber: 1, totalEpisodes: 10 }] },
+      };
+    });
+    const external = Injector.create({ providers: [StorageService, WatchListDatabase] }).get(
+      StorageService,
+    );
+    await external.initialize();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(ItemDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    button(root, 'Delete').click();
+    fixture.detectChanges();
+    await external.mutate((draft) => {
+      draft.items['series'].title = 'Changed elsewhere';
+      draft.items['series'].watchHistory.push({ date: '2026-10-18T12:00:00.000Z' });
+    });
+    button(root, 'Confirm Delete?').click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('changed in another tab or window');
+    });
+    button(root, 'Refresh collection').click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Collection refreshed');
+    });
+    expect(root.textContent).not.toContain('Confirm Delete?');
+    expect(storage.getItems()).toMatchObject([{ title: 'Changed elsewhere' }]);
+    button(root, 'Delete').click();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('This also erases');
+    button(root, 'Confirm Delete?').click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+    expect(storage.getItems()).toEqual([]);
+  });
+
   it.each([
     { name: 'Home', component: HomeComponent },
     { name: 'Item view', component: ItemViewComponent },

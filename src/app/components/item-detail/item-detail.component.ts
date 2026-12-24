@@ -20,7 +20,10 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
   imports: [ItemFormComponent, RouterLink, ConflictRecoveryComponent],
   template: `
     <div>
-      <app-conflict-recovery [disabled]="mutation.busy()" (recovered)="mutation.error.set(null)" />
+      <app-conflict-recovery
+        [disabled]="mutation.busy()"
+        (recovered)="mutation.error.set(null); confirmDelete.set(false)"
+      />
       @if (itemSnapshot()) {
         <div>
           <div class="flex justify-between items-center mb-5">
