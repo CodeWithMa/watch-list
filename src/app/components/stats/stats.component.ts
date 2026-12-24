@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StatsService } from '../../services/stats.service';
@@ -6,7 +7,7 @@ import { StatsDailyActivityComponent } from './stats-daily-activity/stats-daily-
 
 @Component({
   selector: 'app-stats',
-  imports: [RouterLink, StatsHeatmapComponent, StatsDailyActivityComponent],
+  imports: [DecimalPipe, RouterLink, StatsHeatmapComponent, StatsDailyActivityComponent],
   template: `
     <div>
       <h1 class="page-title mb-6">Stats</h1>
@@ -144,6 +145,54 @@ import { StatsDailyActivityComponent } from './stats-daily-activity/stats-daily-
                     Rejected
                   </div>
                 </div>
+              </div>
+            </section>
+          }
+
+          @if (watchTime(); as time) {
+            <section>
+              <h2 class="section-title">Watch Time</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="card p-4 text-center">
+                  <div class="text-xl font-semibold text-accent-primary">
+                    ~{{ time.hours | number: '1.0-1' }}
+                  </div>
+                  <div class="text-xs text-light-font-muted dark:text-dark-font-muted mt-1">
+                    Hours Watched (estimate)
+                  </div>
+                  @if (time.missingRuntimeCount > 0) {
+                    <p class="m-0 mt-3 text-xs text-light-font-muted dark:text-dark-font-muted">
+                      {{ time.missingRuntimeCount }}
+                      {{
+                        time.missingRuntimeCount === 1
+                          ? 'watched title has no runtime'
+                          : 'watched titles have no runtime'
+                      }}
+                    </p>
+                  }
+                </div>
+                @if (time.topGenres.length > 0) {
+                  <div class="card p-4">
+                    <h3
+                      class="m-0 mb-3 text-sm font-medium text-light-font-secondary dark:text-dark-font-secondary"
+                    >
+                      Top Genres
+                    </h3>
+                    <div class="space-y-2">
+                      @for (genre of time.topGenres; track genre.name) {
+                        <div class="flex justify-between gap-3 text-sm">
+                          <span
+                            class="min-w-0 break-words text-light-font-muted dark:text-dark-font-muted"
+                            >{{ genre.name }}</span
+                          >
+                          <span class="font-medium text-light-font dark:text-dark-font shrink-0"
+                            >{{ genre.hours | number: '1.0-1' }} h</span
+                          >
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
               </div>
             </section>
           }
@@ -318,4 +367,5 @@ export class StatsComponent {
   currentStreak = this.statsService.currentStreak;
   longestStreak = this.statsService.longestStreak;
   recommendations = this.statsService.recommendations;
+  watchTime = this.statsService.watchTime;
 }

@@ -249,6 +249,7 @@ describe('AnilistSuggestionService', () => {
           firstEpisodeAirDate: '1998-04-03',
         },
       ],
+      genres: [],
     });
   });
 
@@ -274,7 +275,40 @@ describe('AnilistSuggestionService', () => {
         },
       });
 
-    expect(details).toEqual({ seasons: [] });
+    expect(details).toEqual({ seasons: [], genres: [] });
+  });
+
+  function fetchDetails(Media: Record<string, unknown>) {
+    let details: unknown;
+    TestBed.inject(AnilistSuggestionService)
+      .getAnimeDetails(7)
+      .subscribe((result) => (details = result));
+    const request = TestBed.inject(HttpTestingController).expectOne('https://graphql.anilist.co');
+    const { query } = request.request.body as { query: string };
+    expect(query).toMatch(/\bduration\b/);
+    expect(query).toMatch(/\bgenres\b/);
+    request.flush({ data: { Media } });
+    return details;
+  }
+
+  it('requests and maps duration and genres', () => {
+    expect(fetchDetails({ duration: 24, genres: ['Action', 'Sci-Fi'] })).toEqual({
+      seasons: [],
+      runtimeMinutes: 24,
+      genres: ['Action', 'Sci-Fi'],
+    });
+  });
+
+  it.each([undefined, null, 0, -1, 23.5, '24'])('treats the duration %j as unknown', (duration) => {
+    expect(fetchDetails({ duration })).toEqual({ seasons: [], genres: [] });
+  });
+
+  it('skips malformed genres', () => {
+    expect(fetchDetails({ genres: [null, 4, '', 'Drama'] })).toEqual({
+      seasons: [],
+      genres: ['Drama'],
+    });
+    expect(fetchDetails({ genres: 'Drama' })).toEqual({ seasons: [], genres: [] });
   });
 
   it('returns no suggestions for short queries and invalid ids', () => {

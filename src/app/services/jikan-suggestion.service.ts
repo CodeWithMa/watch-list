@@ -1,13 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
-import { SeriesDetails, Suggestion } from '../models/suggestion.model';
+import { ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ItemType } from '../models/item.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import {
   SUGGESTION_MIN_QUERY_LENGTH,
   SUGGESTION_PER_SOURCE_LIMIT,
 } from '../domain/suggestion.constants';
+import { parseGenres, parsePositiveInteger } from '../utils/provider-details.utils';
 
 interface JikanSearchResponse {
   data?: unknown[];
@@ -20,6 +21,8 @@ interface JikanAnime {
   title_japanese?: unknown;
   type?: unknown;
   episodes?: unknown;
+  duration?: unknown;
+  genres?: unknown;
   aired?: unknown;
   images?: unknown;
   synopsis?: unknown;
@@ -75,7 +78,7 @@ export class JikanSuggestionService {
       .pipe(map((response) => this.mapResults(response.data ?? [])));
   }
 
-  getAnimeDetails(malId: number): Observable<SeriesDetails | null> {
+  getAnimeDetails(malId: number): Observable<ProviderDetails | null> {
     if (!Number.isInteger(malId) || malId < 1) {
       return of(null);
     }
@@ -98,7 +101,8 @@ export class JikanSuggestionService {
     }
 
     const candidate = result as JikanAnime;
-    if (typeof candidate.mal_id !== 'number') {
+    const id = parsePositiveInteger(candidate.mal_id);
+    if (!id) {
       return null;
     }
 
@@ -113,7 +117,7 @@ export class JikanSuggestionService {
     }
 
     return {
-      id: candidate.mal_id,
+      id,
       source: 'jikan',
       title,
       type,
@@ -124,14 +128,18 @@ export class JikanSuggestionService {
     };
   }
 
-  private mapDetails(data: unknown): SeriesDetails | null {
+  private mapDetails(data: unknown): ProviderDetails | null {
     if (!data || typeof data !== 'object') {
       return null;
     }
 
     const candidate = data as JikanAnime;
     const season = this.buildSeason(candidate);
-    return { seasons: season ? [season] : [] };
+    return {
+      seasons: season ? [season] : [],
+      runtimeMinutes: this.parseDuration(candidate.duration),
+      genres: parseGenres(candidate.genres),
+    };
   }
 
   private buildSeason(candidate: JikanAnime) {
@@ -151,6 +159,15 @@ export class JikanSuggestionService {
       totalEpisodes,
       firstEpisodeAirDate,
     };
+  }
+
+  private parseDuration(duration: unknown) {
+    if (typeof duration !== 'string') {
+      return undefined;
+    }
+    const [, hours = 0, minutes = 0] =
+      /^(?:(\d+) hr\b)?\s*(?:(\d+) min\b)?/.exec(duration.trim()) ?? [];
+    return parsePositiveInteger(Number(hours) * 60 + Number(minutes));
   }
 
   private mapType(rawType: unknown): ItemType | null {

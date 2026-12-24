@@ -54,6 +54,42 @@ describe('WatchListService', () => {
     });
   });
 
+  it('keeps provider details through edits, watch actions, undo and reload', async () => {
+    const details = {
+      source: 'tmdb' as const,
+      id: 1396,
+      year: 2008,
+      runtimeMinutes: 47,
+      genres: ['Drama'],
+    };
+    const { value: added } = await service.addItem({
+      title: 'Breaking Bad',
+      type: 'series',
+      groupId: 'ungrouped',
+      status: 'not-started',
+      isAdult: false,
+      details,
+    });
+    const saved = () => service.getItemById(added.id);
+    expect(saved()?.details).toEqual(details);
+
+    const initial = createItemFormValue(added);
+    await service.updateItem(
+      added.id,
+      buildItemEditInput(initial, { ...initial, title: 'Edited', isAdult: true }),
+    );
+    expect(saved()).toMatchObject({ title: 'Edited', isAdult: true, details });
+
+    const { value: change } = await service.markWatched(added.id);
+    expect(saved()).toMatchObject({ watchHistory: [{ episode: 1 }], details });
+    await service.revertWatchChange(change!);
+    expect(saved()).toMatchObject({ watchHistory: [], details });
+
+    const reloaded = TestBed.runInInjectionContext(() => new StorageService());
+    await reloaded.initialize();
+    expect(reloaded.getData().items[added.id].details).toEqual(details);
+  });
+
   describe('status history', () => {
     const startedAt = '2026-10-20T10:00:00.000Z';
 

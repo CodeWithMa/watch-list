@@ -227,4 +227,75 @@ describe('StatsService', () => {
       ).toMatchObject({ followed: 0, dodged: 1 });
     });
   });
+
+  describe('watch time', () => {
+    function watched(id: string, entries: number, runtimeMinutes?: number, genres: string[] = []) {
+      return {
+        ...item(id, 'series', 'in-progress'),
+        watchHistory: Array.from({ length: entries }, () => ({ date: '2026-01-02' })),
+        details: { source: 'tmdb' as const, id: 1, runtimeMinutes, genres },
+      };
+    }
+
+    it('multiplies every watch entry, rewatches included, by the runtime', () => {
+      const stats = setup([watched('a', 3, 40), watched('b', 2, 90), watched('c', 0, 500)], []);
+
+      expect(stats.watchTime()).toEqual({ hours: 5, missingRuntimeCount: 0, topGenres: [] });
+    });
+
+    it('counts only watched titles without a runtime as missing', () => {
+      const byHand = { ...watched('by-hand', 1), details: undefined };
+      const stats = setup(
+        [watched('a', 1, 60), watched('b', 4, undefined, ['Drama']), byHand, watched('c', 0)],
+        [],
+      );
+
+      expect(stats.watchTime()).toEqual({ hours: 1, missingRuntimeCount: 2, topGenres: [] });
+    });
+
+    it('has no watch time while no watched title has a runtime', () => {
+      expect(setup([watched('a', 2), watched('b', 0, 60)], []).watchTime()).toBeNull();
+    });
+
+    it('merges genres that mean the same across titles', () => {
+      const stats = setup(
+        [watched('a', 1, 60, ['Science Fiction']), watched('b', 2, 60, ['Sci-Fi'])],
+        [],
+      );
+
+      expect(stats.watchTime()?.topGenres).toEqual([{ name: 'Sci-Fi', hours: 3 }]);
+    });
+
+    it.each([
+      ['Sci-Fi & Fantasy', ['Sci-Fi', 'Fantasy']],
+      ['Action & Adventure', ['Action', 'Adventure']],
+      ['War & Politics', ['War', 'Politics']],
+      ['Slice of Life', ['Slice of Life']],
+      ['constructor', ['constructor']],
+    ])('counts the full hours of %s for %j', (genre, names) => {
+      expect(setup([watched('a', 2, 60, [genre])], []).watchTime()?.topGenres).toEqual(
+        names.map((name) => ({ name, hours: 2 })),
+      );
+    });
+
+    it('counts a title once per merged genre', () => {
+      const genres = ['Sci-Fi & Fantasy', 'Science Fiction', 'Fantasy'];
+
+      expect(setup([watched('a', 1, 60, genres)], []).watchTime()?.topGenres).toEqual([
+        { name: 'Sci-Fi', hours: 1 },
+        { name: 'Fantasy', hours: 1 },
+      ]);
+    });
+
+    it('keeps the five genres with the most hours', () => {
+      const stats = setup(
+        [3, 6, 1, 5, 2, 4].map((hours) => watched(`t${hours}`, hours, 60, [`Genre ${hours}`])),
+        [],
+      );
+
+      expect(stats.watchTime()?.topGenres).toEqual(
+        [6, 5, 4, 3, 2].map((hours) => ({ name: `Genre ${hours}`, hours })),
+      );
+    });
+  });
 });

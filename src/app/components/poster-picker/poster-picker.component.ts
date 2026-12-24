@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Suggestion, SuggestionSource } from '../../models/suggestion.model';
+import { Suggestion } from '../../models/suggestion.model';
+import { SuggestionSource } from '../../models/item.model';
 import { SuggestionSearchService } from '../../services/suggestion-search.service';
 import { ImageStorageService } from '../../services/image-storage.service';
 import { injectPosterUrl } from '../../services/poster-reader';

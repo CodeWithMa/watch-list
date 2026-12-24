@@ -5,11 +5,12 @@ import { GroupService } from '../../services/group.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { createSuggestionProviders } from '../../services/suggestion-search.test-utils';
 import { ProviderSettingsService } from '../../services/provider-settings.service';
-import { Item } from '../../models/item.model';
-import { Suggestion, SuggestionSource } from '../../models/suggestion.model';
+import { Item, SuggestionSource } from '../../models/item.model';
+import { ProviderDetails, Suggestion } from '../../models/suggestion.model';
+import { createDefaultItemFormValue } from '../../domain/item-form';
 import { AddItemComponent } from './add-item.component';
 import { vi } from 'vitest';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, defer, of, throwError } from 'rxjs';
 
 function createSuggestion(
   overrides: Partial<Suggestion> & Pick<Suggestion, 'id' | 'title' | 'type'>,
@@ -326,6 +327,7 @@ describe('AddItemComponent', () => {
   it('autofills seasons after selecting a TMDB series suggestion', () => {
     vi.mocked(suggestionSearchService.getDetails).mockReturnValue(
       of({
+        genres: [],
         seasons: [
           {
             seasonNumber: 1,
@@ -365,6 +367,7 @@ describe('AddItemComponent', () => {
   it('autofills seasons after selecting a Jikan OVA suggestion', () => {
     vi.mocked(suggestionSearchService.getDetails).mockReturnValue(
       of({
+        genres: [],
         seasons: [
           {
             seasonNumber: 1,
@@ -402,7 +405,10 @@ describe('AddItemComponent', () => {
     });
   });
 
-  it('does not fetch season details for movie suggestions', () => {
+  it('does not autofill seasons for movie suggestions', () => {
+    suggestionSearchService.getDetails.mockReturnValue(
+      of({ seasons: [{ seasonNumber: 1 }], genres: [] }),
+    );
     const fixture = TestBed.createComponent(AddItemComponent);
 
     fixture.componentInstance.onSuggestionSelected(
@@ -415,7 +421,7 @@ describe('AddItemComponent', () => {
       }),
     );
 
-    expect(suggestionSearchService.getDetails).not.toHaveBeenCalled();
+    expect(suggestionSearchService.getDetails).toHaveBeenCalledWith({ source: 'tmdb', id: 11 });
     expect(fixture.componentInstance.autofillPatch()).toEqual({
       id: 1,
       value: { season: 1, episode: 1, seasons: [] },
@@ -423,7 +429,7 @@ describe('AddItemComponent', () => {
   });
 
   it('does not apply stale TMDB details after the title changes', () => {
-    const details = new Subject<{ seasons: { seasonNumber: number; totalEpisodes: number }[] }>();
+    const details = new Subject<ProviderDetails>();
     vi.mocked(suggestionSearchService.getDetails).mockReturnValue(details.asObservable());
     const fixture = TestBed.createComponent(AddItemComponent);
 
@@ -432,6 +438,7 @@ describe('AddItemComponent', () => {
     );
     fixture.componentInstance.onTitleChanged('Different show');
     details.next({
+      genres: [],
       seasons: [
         {
           seasonNumber: 1,
@@ -444,7 +451,7 @@ describe('AddItemComponent', () => {
   });
 
   it('does not apply stale poster from a series when the title changes before details resolve', () => {
-    const details = new Subject<{ seasons: { seasonNumber: number; totalEpisodes: number }[] }>();
+    const details = new Subject<ProviderDetails>();
     vi.mocked(suggestionSearchService.getDetails).mockReturnValue(details.asObservable());
     const fixture = TestBed.createComponent(AddItemComponent);
 
@@ -459,6 +466,7 @@ describe('AddItemComponent', () => {
     );
     fixture.componentInstance.onTitleChanged('Different show');
     details.next({
+      genres: [],
       seasons: [
         {
           seasonNumber: 1,
@@ -471,7 +479,7 @@ describe('AddItemComponent', () => {
   });
 
   it('does not apply stale poster from a series when a movie is selected before details resolve', () => {
-    const details = new Subject<{ seasons: { seasonNumber: number; totalEpisodes: number }[] }>();
+    const details = new Subject<ProviderDetails>();
     vi.mocked(suggestionSearchService.getDetails).mockReturnValue(details.asObservable());
     const fixture = TestBed.createComponent(AddItemComponent);
 
@@ -494,6 +502,7 @@ describe('AddItemComponent', () => {
       }),
     );
     details.next({
+      genres: [],
       seasons: [
         {
           seasonNumber: 1,
@@ -514,6 +523,7 @@ describe('AddItemComponent', () => {
       .mockReturnValueOnce(
         new Observable((subscriber) => {
           subscriber.next({
+            genres: [],
             seasons: [
               {
                 seasonNumber: 1,
@@ -528,6 +538,7 @@ describe('AddItemComponent', () => {
       )
       .mockReturnValueOnce(
         of({
+          genres: [],
           seasons: [
             {
               seasonNumber: 1,
@@ -696,5 +707,160 @@ describe('AddItemComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('saved details', () => {
+    const movie = createSuggestion({ id: 11, title: 'Star Wars', type: 'movie', year: '1977' });
+    const series = createSuggestion({
+      id: 1396,
+      title: 'Breaking Bad',
+      type: 'series',
+      year: '2008',
+    });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    function open() {
+      const fixture = TestBed.createComponent(AddItemComponent);
+      fixture.detectChanges();
+      return { fixture, component: fixture.componentInstance };
+    }
+
+    function submit(
+      component: AddItemComponent,
+      { title, type }: Pick<Suggestion, 'title' | 'type'>,
+    ) {
+      return component.onSubmit({ ...createDefaultItemFormValue(), title, type });
+    }
+
+    function savedItem() {
+      const { addItem } = TestBed.inject(WatchListService);
+      expect(addItem).toHaveBeenCalledOnce();
+      return vi.mocked(addItem).mock.calls[0][0];
+    }
+
+    it.each([
+      { suggestion: movie, details: { source: 'tmdb', id: 11, year: 1977 } },
+      { suggestion: series, details: { source: 'tmdb', id: 1396, year: 2008 } },
+    ])('saves provider details with a $suggestion.type', async ({ suggestion, details }) => {
+      suggestionSearchService.getDetails.mockReturnValue(
+        of({ seasons: [], runtimeMinutes: 47, genres: ['Drama', 'Crime'] }),
+      );
+      const { component } = open();
+      component.onSuggestionSelected(suggestion);
+      await submit(component, suggestion);
+
+      expect(savedItem()).toMatchObject({ title: suggestion.title });
+      expect(savedItem().details).toEqual({
+        ...details,
+        runtimeMinutes: 47,
+        genres: ['Drama', 'Crime'],
+      });
+    });
+
+    it.each([undefined, '', '19x7', '1977-05'])('leaves out the unusable year %j', async (year) => {
+      const { component } = open();
+      component.onSuggestionSelected({ ...movie, year });
+      await submit(component, movie);
+
+      expect(savedItem().details).toEqual({ source: 'tmdb', id: 11, genres: [] });
+    });
+
+    it('saves no details for a title typed by hand', async () => {
+      const { component } = open();
+      component.onTitleChanged('My film');
+      await submit(component, { title: 'My film', type: 'movie' });
+
+      expect(savedItem().title).toBe('My film');
+      expect(savedItem().details).toBeUndefined();
+    });
+
+    it('saves no details when the title changed after picking a suggestion', async () => {
+      suggestionSearchService.getDetails.mockReturnValue(
+        of({ seasons: [], runtimeMinutes: 121, genres: ['Adventure'] }),
+      );
+      const { component } = open();
+      component.onSuggestionSelected(movie);
+      component.onTitleChanged('Star Wars fan cut');
+      await submit(component, { title: 'Star Wars fan cut', type: 'movie' });
+
+      expect(savedItem().details).toBeUndefined();
+    });
+
+    it('saves only the details of the second suggestion while the first is still loading', async () => {
+      const first = new Subject<ProviderDetails>();
+      const second = new Subject<ProviderDetails>();
+      suggestionSearchService.getDetails.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      const { component } = open();
+      component.onSuggestionSelected(series);
+      component.onSuggestionSelected(movie);
+      const submitted = submit(component, movie);
+      first.next({ seasons: [], runtimeMinutes: 47, genres: ['Drama'] });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(TestBed.inject(WatchListService).addItem).not.toHaveBeenCalled();
+      second.next({ seasons: [], runtimeMinutes: 121, genres: ['Adventure'] });
+      await submitted;
+
+      expect(savedItem().details).toEqual({
+        source: 'tmdb',
+        id: 11,
+        year: 1977,
+        runtimeMinutes: 121,
+        genres: ['Adventure'],
+      });
+    });
+
+    it('saves source, id and year when the request fails', async () => {
+      suggestionSearchService.getDetails.mockReturnValue(throwError(() => new Error('offline')));
+      const { component } = open();
+      component.onSuggestionSelected(movie);
+      await submit(component, movie);
+
+      expect(savedItem().details).toEqual({ source: 'tmdb', id: 11, year: 1977, genres: [] });
+    });
+
+    it('keeps the form busy until a slow request arrives and requests only once', async () => {
+      const response = new Subject<ProviderDetails>();
+      let requests = 0;
+      suggestionSearchService.getDetails.mockReturnValue(
+        defer(() => {
+          requests++;
+          return response;
+        }),
+      );
+      const { fixture, component } = open();
+      const fieldset = (fixture.nativeElement as HTMLElement).querySelector('fieldset')!;
+      component.onSuggestionSelected(movie);
+      const submitted = submit(component, movie);
+      await vi.advanceTimersByTimeAsync(2999);
+      fixture.detectChanges();
+      expect(fieldset.disabled).toBe(true);
+      expect(TestBed.inject(WatchListService).addItem).not.toHaveBeenCalled();
+
+      response.next({ seasons: [], runtimeMinutes: 121, genres: ['Adventure'] });
+      response.complete();
+      await submitted;
+      fixture.detectChanges();
+      expect(fieldset.disabled).toBe(false);
+      expect(savedItem().details).toMatchObject({ runtimeMinutes: 121, genres: ['Adventure'] });
+      expect(requests).toBe(1);
+    });
+
+    it('saves without runtime and genres when the request takes longer than 3 seconds', async () => {
+      const response = new Subject<ProviderDetails>();
+      suggestionSearchService.getDetails.mockReturnValue(response);
+      const { component } = open();
+      component.onSuggestionSelected(movie);
+      const submitted = submit(component, movie);
+      await vi.advanceTimersByTimeAsync(3000);
+      response.next({ seasons: [], runtimeMinutes: 121, genres: ['Adventure'] });
+      await submitted;
+
+      expect(savedItem().details).toEqual({ source: 'tmdb', id: 11, year: 1977, genres: [] });
+    });
   });
 });

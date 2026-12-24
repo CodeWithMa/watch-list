@@ -14,4 +14,4 @@ export interface StorageData {
   items: Record<string, Item>;
 }
 
-export const CURRENT_SCHEMA_VERSION = 14;
+export const CURRENT_SCHEMA_VERSION = 15;

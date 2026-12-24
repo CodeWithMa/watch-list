@@ -1,6 +1,4 @@
-import { ItemType, SeasonInfo } from './item.model';
-
-export type SuggestionSource = 'tmdb' | 'jikan' | 'anilist';
+import { ItemType, SeasonInfo, SuggestionSource } from './item.model';
 
 export interface Suggestion {
   id: number;
@@ -13,6 +11,8 @@ export interface Suggestion {
   isAdult: boolean;
 }
 
-export interface SeriesDetails {
+export interface ProviderDetails {
   seasons: SeasonInfo[];
+  runtimeMinutes?: number;
+  genres: string[];
 }

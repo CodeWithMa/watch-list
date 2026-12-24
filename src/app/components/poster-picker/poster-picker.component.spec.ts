@@ -4,7 +4,8 @@ import { createSuggestionProviders } from '../../services/suggestion-search.test
 import { ImageStorageService } from '../../services/image-storage.service';
 import { ProviderSettingsService } from '../../services/provider-settings.service';
 import { PosterPickerComponent } from './poster-picker.component';
-import { Suggestion, SuggestionSource } from '../../models/suggestion.model';
+import { Suggestion } from '../../models/suggestion.model';
+import { SuggestionSource } from '../../models/item.model';
 import { afterEach, vi } from 'vitest';
 import { Subject, of, throwError } from 'rxjs';
 

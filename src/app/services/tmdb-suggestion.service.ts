@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
-import { SeriesDetails, Suggestion } from '../models/suggestion.model';
+import { ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import { TmdbSettingsService } from './tmdb-settings.service';
 import { getPosterUrl } from '../utils/tmdb-image.utils';
@@ -9,6 +9,7 @@ import {
   SUGGESTION_MIN_QUERY_LENGTH,
   SUGGESTION_PER_SOURCE_LIMIT,
 } from '../domain/suggestion.constants';
+import { parseGenres, parsePositiveInteger } from '../utils/provider-details.utils';
 
 interface TmdbSearchResponse {
   results?: unknown[];
@@ -27,8 +28,18 @@ interface TmdbSearchResult {
   adult?: unknown;
 }
 
-interface TmdbTvDetailsResponse {
+interface TmdbDetailsResponse {
+  genres?: unknown;
+}
+
+interface TmdbTvDetailsResponse extends TmdbDetailsResponse {
   seasons?: unknown[];
+  episode_run_time?: unknown;
+  last_episode_to_air?: unknown;
+}
+
+interface TmdbMovieDetailsResponse extends TmdbDetailsResponse {
+  runtime?: unknown;
 }
 
 interface TmdbTvSeason {
@@ -71,7 +82,27 @@ export class TmdbSuggestionService {
       .pipe(map((response) => this.mapResults(response.results ?? [])));
   }
 
-  getSeriesDetails(tmdbId: number): Observable<SeriesDetails | null> {
+  getSeriesDetails(tmdbId: number) {
+    return this.requestDetails<TmdbTvDetailsResponse>('tv', tmdbId, (response) => ({
+      seasons: this.mapSeasons(response.seasons ?? []),
+      runtimeMinutes: this.extractEpisodeRuntime(response),
+      genres: parseGenres(response.genres),
+    }));
+  }
+
+  getMovieDetails(tmdbId: number) {
+    return this.requestDetails<TmdbMovieDetailsResponse>('movie', tmdbId, (response) => ({
+      seasons: [],
+      runtimeMinutes: parsePositiveInteger(response.runtime),
+      genres: parseGenres(response.genres),
+    }));
+  }
+
+  private requestDetails<T>(
+    endpoint: 'tv' | 'movie',
+    tmdbId: number,
+    mapDetails: (response: T) => ProviderDetails,
+  ): Observable<ProviderDetails | null> {
     const requestOptions = this.createRequestOptions();
 
     if (!Number.isInteger(tmdbId) || tmdbId < 1 || !requestOptions) {
@@ -84,11 +115,11 @@ export class TmdbSuggestionService {
     }
 
     return this.http
-      .get<TmdbTvDetailsResponse>(`https://api.themoviedb.org/3/tv/${tmdbId}`, {
+      .get<T>(`https://api.themoviedb.org/3/${endpoint}/${tmdbId}`, {
         headers: requestOptions.headers,
         params,
       })
-      .pipe(map((response) => ({ seasons: this.mapSeasons(response.seasons ?? []) })));
+      .pipe(map(mapDetails));
   }
 
   private createRequestOptions(): { headers: HttpHeaders; apiKey?: string } | null {
@@ -128,8 +159,8 @@ export class TmdbSuggestionService {
     }
 
     const candidate = result as TmdbSearchResult;
-    const { id } = candidate;
-    if (typeof id !== 'number') {
+    const id = parsePositiveInteger(candidate.id);
+    if (!id) {
       return null;
     }
 
@@ -173,6 +204,19 @@ export class TmdbSuggestionService {
         undefined,
       isAdult: result.adult === true,
     };
+  }
+
+  private extractEpisodeRuntime(response: TmdbTvDetailsResponse) {
+    const typicalRuntimes = Array.isArray(response.episode_run_time)
+      ? response.episode_run_time.map(parsePositiveInteger)
+      : [];
+    const lastEpisode = response.last_episode_to_air;
+    return (
+      typicalRuntimes.find((runtime) => runtime !== undefined) ??
+      (lastEpisode && typeof lastEpisode === 'object' && 'runtime' in lastEpisode
+        ? parsePositiveInteger(lastEpisode.runtime)
+        : undefined)
+    );
   }
 
   private mapSeasons(seasons: unknown[]) {

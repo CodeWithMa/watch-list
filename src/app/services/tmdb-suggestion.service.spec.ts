@@ -179,6 +179,75 @@ describe('TmdbSuggestionService', () => {
           firstEpisodeAirDate: undefined,
         },
       ],
+      genres: [],
+    });
+  });
+
+  function fetchDetails(type: 'tv' | 'movie', response: Record<string, unknown>) {
+    const service = TestBed.inject(TmdbSuggestionService);
+    let details: unknown;
+    (type === 'tv' ? service.getSeriesDetails(7) : service.getMovieDetails(7)).subscribe(
+      (result) => (details = result),
+    );
+    const request = TestBed.inject(HttpTestingController).expectOne(
+      (req) => req.url === `https://api.themoviedb.org/3/${type}/7`,
+    );
+    expect(request.request.headers.get('Authorization')).toBe('Bearer read-token');
+    request.flush(response);
+    return details;
+  }
+
+  it('fetches movie runtime and genres from the movie endpoint', () => {
+    expect(
+      fetchDetails('movie', {
+        runtime: 121,
+        genres: [
+          { id: 12, name: 'Adventure' },
+          { id: 878, name: 'Science Fiction' },
+        ],
+      }),
+    ).toEqual({ seasons: [], runtimeMinutes: 121, genres: ['Adventure', 'Science Fiction'] });
+  });
+
+  it.each([undefined, null, 0, -5, 1.5, '121'])(
+    'treats the movie runtime %j as unknown',
+    (runtime) => {
+      expect(fetchDetails('movie', { runtime })).toEqual({ seasons: [], genres: [] });
+    },
+  );
+
+  it.each([undefined, null, 'Drama', { name: 'Drama' }])(
+    'treats the malformed genre list %j as empty',
+    (genres) => {
+      expect(fetchDetails('movie', { runtime: 90, genres })).toEqual({
+        seasons: [],
+        runtimeMinutes: 90,
+        genres: [],
+      });
+    },
+  );
+
+  it('skips malformed genres and keeps the valid ones', () => {
+    expect(
+      fetchDetails('tv', {
+        genres: [null, 7, {}, { name: 5 }, { name: ' ' }, { name: 'Sci-Fi & Fantasy' }],
+      }),
+    ).toEqual({ seasons: [], genres: ['Sci-Fi & Fantasy'] });
+  });
+
+  it.each([
+    ['the first positive typical runtime', [0, 47, 60], { runtime: 58 }, 47],
+    ['the last episode when no typical runtime exists', [], { runtime: 58 }, 58],
+    ['the last episode when typical runtimes are zero', [0], { runtime: 58 }, 58],
+    ['the last episode when typical runtimes are malformed', 'x', { runtime: 58 }, 58],
+    ['nothing when the last episode is unknown', [], null, undefined],
+    ['nothing when the last episode runtime is zero', [], { runtime: 0 }, undefined],
+    ['nothing when the last episode runtime is malformed', null, { runtime: '58' }, undefined],
+  ])('uses %s for a series', (_, episode_run_time, last_episode_to_air, runtimeMinutes) => {
+    expect(fetchDetails('tv', { episode_run_time, last_episode_to_air })).toEqual({
+      seasons: [],
+      runtimeMinutes,
+      genres: [],
     });
   });
 
@@ -208,10 +277,14 @@ describe('TmdbSuggestionService', () => {
     service.getSeriesDetails(1396).subscribe((details) => {
       expect(details).toBeNull();
     });
+    service.getMovieDetails(11).subscribe((details) => {
+      expect(details).toBeNull();
+    });
 
     expect(results).toEqual([]);
     http.expectNone('https://api.themoviedb.org/3/search/multi');
     http.expectNone('https://api.themoviedb.org/3/tv/1396');
+    http.expectNone('https://api.themoviedb.org/3/movie/11');
     http.verify();
   });
 

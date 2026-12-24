@@ -1,10 +1,11 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { catchError, Observable, of } from 'rxjs';
-import { SeriesDetails, Suggestion } from '../models/suggestion.model';
+import { ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { AnilistSuggestionService } from './anilist-suggestion.service';
 import { JikanSuggestionService } from './jikan-suggestion.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { TmdbSuggestionService } from './tmdb-suggestion.service';
+import { isEpisodicType } from '../domain/item.constants';
 import { SUGGESTION_MIN_QUERY_LENGTH } from '../domain/suggestion.constants';
 import { createSearchStream } from '../utils/search-stream.utils';
 
@@ -39,7 +40,7 @@ export class SuggestionSearchService {
     return provider.search(trimmed);
   }
 
-  getDetails(ref: Pick<Suggestion, 'source' | 'id'>): Observable<SeriesDetails | null> {
+  getDetails(ref: Pick<Suggestion, 'source' | 'id' | 'type'>): Observable<ProviderDetails | null> {
     if (!Number.isInteger(ref.id) || ref.id < 1) {
       return of(null);
     }
@@ -48,7 +49,7 @@ export class SuggestionSearchService {
       return of(null);
     }
 
-    let details$: Observable<SeriesDetails | null>;
+    let details$: Observable<ProviderDetails | null>;
     switch (ref.source) {
       case 'jikan':
         details$ = this.jikan.getAnimeDetails(ref.id);
@@ -57,7 +58,9 @@ export class SuggestionSearchService {
         details$ = this.anilist.getAnimeDetails(ref.id);
         break;
       case 'tmdb':
-        details$ = this.tmdb.getSeriesDetails(ref.id);
+        details$ = isEpisodicType(ref.type)
+          ? this.tmdb.getSeriesDetails(ref.id)
+          : this.tmdb.getMovieDetails(ref.id);
         break;
       default:
         return of(null);

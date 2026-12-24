@@ -1,7 +1,17 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { of, Subject, switchMap } from 'rxjs';
+import {
+  BehaviorSubject,
+  EMPTY,
+  Observable,
+  filter,
+  firstValueFrom,
+  of,
+  shareReplay,
+  switchMap,
+  timeout,
+} from 'rxjs';
 import { WatchListService } from '../../services/watch-list.service';
 import { GroupService } from '../../services/group.service';
 import { SuggestionSearchService } from '../../services/suggestion-search.service';
@@ -11,16 +21,19 @@ import {
   createDefaultItemFormValue,
   ItemFormValue,
 } from '../../domain/item-form';
-import { Suggestion, SuggestionSource } from '../../models/suggestion.model';
+import { ProviderDetails, Suggestion } from '../../models/suggestion.model';
+import { SuggestionSource } from '../../models/item.model';
 import { isEpisodicType } from '../../domain/item.constants';
 import { SearchProviderSelectComponent } from '../search-provider-select/search-provider-select.component';
 import { itemMutationFailure } from '../item-mutation-feedback';
 import { MutationFeedback } from '../mutation-feedback';
 import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recovery.component';
 
-interface SelectedSuggestionRef {
-  source: SuggestionSource;
-  id: number;
+const DETAILS_TIMEOUT_MS = 3000;
+
+interface SelectedSuggestion {
+  suggestion: Suggestion;
+  details: Observable<ProviderDetails | null>;
 }
 
 @Component({
@@ -70,7 +83,7 @@ export class AddItemComponent {
   private readonly search = this.suggestionSearchService.createSession(
     'Suggestions are unavailable.',
   );
-  private selectedEpisodicRef = new Subject<SelectedSuggestionRef | null>();
+  private selected = new BehaviorSubject<SelectedSuggestion | null>(null);
 
   readonly groups = this.groupService.groups;
   readonly mutation = new MutationFeedback(itemMutationFailure);
@@ -97,9 +110,13 @@ export class AddItemComponent {
   });
 
   constructor() {
-    this.selectedEpisodicRef
+    this.selected
       .pipe(
-        switchMap((ref) => (ref ? this.suggestionSearchService.getDetails(ref) : of(null))),
+        switchMap((selected) =>
+          selected
+            ? selected.details.pipe(filter(() => isEpisodicType(selected.suggestion.type)))
+            : EMPTY,
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((details) => {
@@ -114,7 +131,7 @@ export class AddItemComponent {
   onTitleChanged(title: string): void {
     this.title.set(title);
     this.autofillPatch.set(null);
-    this.selectedEpisodicRef.next(null);
+    this.selected.next(null);
     this.search.setQuery(title);
   }
 
@@ -129,14 +146,21 @@ export class AddItemComponent {
       id: ++this.autofillPatchId,
       value: { season: 1, episode: 1, seasons: [] },
     });
-    this.selectedEpisodicRef.next(
-      isEpisodicType(suggestion.type) ? { source: suggestion.source, id: suggestion.id } : null,
-    );
+    this.selected.next({
+      suggestion,
+      details: this.suggestionSearchService
+        .getDetails(suggestion)
+        .pipe(shareReplay({ bufferSize: 1, refCount: true })),
+    });
   }
 
   async onSubmit(formValue: ItemFormValue): Promise<void> {
     const result = await this.mutation.run(
-      () => this.watchListService.addItem(buildItemMutationInput(formValue)),
+      async () =>
+        this.watchListService.addItem({
+          ...buildItemMutationInput(formValue),
+          details: await this.resolveItemDetails(),
+        }),
       'Unable to add this item.',
     );
     if (result) {
@@ -147,6 +171,23 @@ export class AddItemComponent {
   cancel(): void {
     if (this.mutation.busy()) return;
     this.router.navigate(['/items']);
+  }
+
+  private async resolveItemDetails() {
+    const selected = this.selected.value;
+    if (!selected) return undefined;
+
+    const { source, id, year } = selected.suggestion;
+    const details = await firstValueFrom(
+      selected.details.pipe(timeout({ first: DETAILS_TIMEOUT_MS, with: () => of(null) })),
+    );
+    return {
+      source,
+      id,
+      year: year && /^\d{4}$/.test(year) ? Number(year) : undefined,
+      runtimeMinutes: details?.runtimeMinutes,
+      genres: details?.genres ?? [],
+    };
   }
 
   private normalizeTitle(title: string): string {
