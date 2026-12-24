@@ -6,6 +6,7 @@ import { freezeReadModel } from '../models/readonly';
 import { DEFAULT_GROUP_ID, isEpisodicType } from '../domain/item.constants';
 import { applyItemEdit, ItemEdit } from '../domain/item-edit';
 import { deferralReturnDate, isCurrentEpisode } from '../domain/availability-deferral';
+import { recordStatusChange } from '../domain/status-history';
 import { WatchChange, recordWatchChange, revertWatchChange } from '../domain/watch-change';
 import {
   canSnoozeCurrentSeason,
@@ -35,7 +36,7 @@ function advanceSeriesProgress(progress: SeriesProgress) {
 export class WatchListService {
   private storageService = inject(StorageService);
 
-  addItem(item: Omit<Item, 'id' | 'createdAt' | 'watchHistory'>) {
+  addItem(item: Omit<Item, 'id' | 'createdAt' | 'watchHistory' | 'statusHistory'>) {
     const id = this.generateId();
     const now = new Date().toISOString();
 
@@ -44,6 +45,7 @@ export class WatchListService {
       id,
       createdAt: now,
       watchHistory: [],
+      statusHistory: [{ status: item.status, date: now }],
     };
 
     return this.storageService.mutateWithPoster((draft) => {
@@ -64,6 +66,7 @@ export class WatchListService {
       }
       const current = draft.items[itemId];
       const updated = applyItemEdit(current, edit);
+      recordStatusChange(updated, current.status, new Date().toISOString());
       if (
         current.type !== updated.type ||
         !isEpisodicType(updated.type) ||
@@ -180,7 +183,11 @@ export class WatchListService {
   private mutateItem(itemId: string, intent: (item: Item) => void) {
     return this.storageService.mutate((draft) => {
       return Object.hasOwn(draft.items, itemId)
-        ? recordWatchChange(draft.items[itemId], intent)
+        ? recordWatchChange(draft.items[itemId], (item) => {
+            const previousStatus = item.status;
+            intent(item);
+            recordStatusChange(item, previousStatus, new Date().toISOString());
+          })
         : undefined;
     });
   }

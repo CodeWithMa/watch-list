@@ -15,7 +15,7 @@ export interface ItemFormValue {
   isAdult: boolean;
 }
 
-export type ItemMutationInput = Omit<Item, 'id' | 'createdAt' | 'watchHistory'>;
+export type ItemMutationInput = Omit<Item, 'id' | 'createdAt' | 'watchHistory' | 'statusHistory'>;
 
 export function createDefaultItemFormValue(): ItemFormValue {
   return {

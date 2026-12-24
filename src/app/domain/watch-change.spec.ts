@@ -100,6 +100,24 @@ describe('revertWatchChange', () => {
     expect(item).toEqual({ ...original, title: 'Renamed' });
   });
 
+  it.each([undefined, [{ status: 'in-progress' as const, date: '2026-01-01' }]])(
+    'restores the status history from before the change: %j',
+    (statusHistory) => {
+      const item = series(statusHistory && { statusHistory });
+      const original = structuredClone(item);
+      const change = recordWatchChange(item, (current) => {
+        current.status = 'paused';
+        current.statusHistory = [
+          ...(current.statusHistory ?? []),
+          { status: 'paused', date: '2026-01-02' },
+        ];
+      });
+
+      expect(revertWatchChange(item, change)).toBe(true);
+      expect(item).toStrictEqual(original);
+    },
+  );
+
   it('ignores stored key order when checking for later changes', () => {
     const item = series();
     const change = recordWatchChange(item, (current) => (current.status = 'paused'));

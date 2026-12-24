@@ -452,6 +452,29 @@ describe('StorageService', () => {
     expect(reloaded.getData().items['delayed'].progress!.seasons[0].snoozeCount).toBeUndefined();
   });
 
+  it('retains status history through reload and portable JSON import', async () => {
+    const service = createStorageService();
+    await service.initialize();
+    const statusHistory = [
+      { status: 'in-progress' as const, date: '2026-01-01T10:00:00.000Z' },
+      { status: 'completed' as const, date: '2026-01-02T10:00:00.000Z' },
+    ];
+    const data = dataWithMovie();
+    await service.replaceData({
+      ...data,
+      items: { movie: { ...data.items.movie, status: 'completed', statusHistory } },
+    });
+    const reloaded = createStorageService();
+    await reloaded.initialize();
+    expect(reloaded.getData().items['movie'].statusHistory).toEqual(statusHistory);
+
+    const portable: unknown = JSON.parse(JSON.stringify(reloaded.getData()));
+    await reloaded.replaceData(data);
+    expect(reloaded.getData().items['movie'].statusHistory).toBeUndefined();
+    await reloaded.importDataWithImages(portable, []);
+    expect(reloaded.getData().items['movie'].statusHistory).toEqual(statusHistory);
+  });
+
   it('replaces malformed persisted data with the default dataset', async () => {
     const firstService = createStorageService();
     await firstService.initialize();
@@ -735,10 +758,27 @@ describe('StorageService', () => {
     await service.initialize();
 
     const persisted = await readRecord<Record<string, unknown>>(database, 'watch-list-data');
-    expect(persisted).toMatchObject({ schemaVersion: 12 });
+    expect(persisted).toMatchObject({ schemaVersion: CURRENT_SCHEMA_VERSION });
     expect(persisted).not.toHaveProperty('deletedItems');
     expect(persisted?.['items']).toEqual(watched);
     expect(service.getData()).toEqual(persisted);
+    expect(await service.getRecoveryBackups()).toEqual([]);
+    database.close();
+  });
+
+  it('loads a version 12 collection unchanged without inventing status dates or a recovery backup', async () => {
+    await createStorageService().initialize();
+    const database = await openTestDatabase();
+    const legacy = { ...dataWithMovie(), schemaVersion: 12 };
+    await writeRecord(database, legacy);
+
+    const service = createStorageService();
+    await service.initialize();
+
+    const persisted = await readRecord<Record<string, unknown>>(database, 'watch-list-data');
+    expect(persisted?.['schemaVersion']).toBe(13);
+    expect(persisted?.['items']).toStrictEqual(legacy.items);
+    expect(service.getData().items).toStrictEqual(legacy.items);
     expect(await service.getRecoveryBackups()).toEqual([]);
     database.close();
   });

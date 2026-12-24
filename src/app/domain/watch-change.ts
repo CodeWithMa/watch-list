@@ -2,7 +2,10 @@ import { Item, ReadonlyItem } from '../models/item.model';
 import { formatEpisode } from '../utils/progress.utils';
 import { isEpisodicType } from './item.constants';
 
-type WatchState = Pick<Item, 'status' | 'progress' | 'watchHistory' | 'availabilityDeferral'>;
+type WatchState = Pick<
+  Item,
+  'status' | 'progress' | 'watchHistory' | 'statusHistory' | 'availabilityDeferral'
+>;
 
 export interface WatchChange {
   itemId: string;
@@ -16,12 +19,14 @@ function captureWatchState({
   status,
   progress,
   watchHistory,
+  statusHistory,
   availabilityDeferral,
 }: ReadonlyItem): WatchState {
   return structuredClone({
     status,
     progress,
     watchHistory,
+    statusHistory,
     availabilityDeferral,
   }) as WatchState;
 }
@@ -57,6 +62,7 @@ export function revertWatchChange(item: Item, { type, before, after }: WatchChan
   if (availabilityDeferral) item.availabilityDeferral = availabilityDeferral;
   else delete item.availabilityDeferral;
   if (!state.progress) delete item.progress;
+  if (!state.statusHistory) delete item.statusHistory;
   return true;
 }
 
