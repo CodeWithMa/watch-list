@@ -1,6 +1,6 @@
 import { ItemType } from '../models/item.model';
 import { DetailCandidate } from '../models/suggestion.model';
-import { matchDetails, needsDetails } from './detail-match';
+import { matchByPoster, matchDetails, needsDetails, posterCandidates } from './detail-match';
 
 let nextId = 1;
 
@@ -225,6 +225,83 @@ describe('matchDetails', () => {
     ];
     const match = matchDetails(saved(title), candidates);
     expect(match.kind === 'choose' && match.candidates.length).toBe(count);
+  });
+});
+
+describe('matchByPoster', () => {
+  const series = anime('Monster', { year: 2004 });
+  const film = tmdb('Monster', { year: 2022 });
+  const similar = tmdb('Monster Musume', { year: 2015 });
+  const all = [series, film, similar];
+  const marked = (candidate: DetailCandidate) => ({ ...candidate, samePoster: true });
+
+  it('matches the only result of that name with the saved poster', () => {
+    expect(matchByPoster(saved('Monster'), all, [film])).toEqual({
+      kind: 'match',
+      candidate: film,
+    });
+    expect(matchByPoster(saved('Monster'), all, [film, similar])).toEqual({
+      kind: 'match',
+      candidate: film,
+    });
+  });
+
+  it('asks when two results of that name have the saved poster', () => {
+    expect(matchByPoster(saved('Monster'), [similar, series, film], [series, film])).toEqual({
+      kind: 'choose',
+      candidates: [marked(series), marked(film), similar],
+    });
+  });
+
+  it('prefers AniList when the same anime on TMDB also has the saved poster', () => {
+    const duplicate = tmdb('Monster', { year: 2004, isAnime: true });
+    expect(matchByPoster(saved('Monster'), [duplicate, series, film], [duplicate, series])).toEqual(
+      { kind: 'match', candidate: series },
+    );
+  });
+
+  it('also compares the TMDB entry of an anime that the choice list leaves out', () => {
+    const duplicate = tmdb('Monster', { year: 2004, isAnime: true });
+    const found = [...all, duplicate];
+    const match = matchDetails(saved('Monster'), found);
+    const choices = match.kind === 'choose' ? match.candidates : [];
+    expect(choices).toEqual(all);
+    expect(posterCandidates(saved('Monster'), choices, found)).toEqual([...all, duplicate]);
+    expect(matchByPoster(saved('Monster'), choices, [duplicate])).toEqual({
+      kind: 'match',
+      candidate: duplicate,
+    });
+  });
+
+  it('asks when the result with the saved poster contradicts the saved start date', () => {
+    expect(matchByPoster(saved('Monster', '2004-04-07'), all, [film])).toEqual({
+      kind: 'choose',
+      candidates: [marked(film), series, similar],
+    });
+    expect(matchByPoster(saved('Monster', '2021-12-30'), all, [film]).kind).toBe('match');
+  });
+
+  it('asks when the result with the saved poster contradicts the saved release year', () => {
+    const item = (year: number) => ({
+      ...saved('Monster'),
+      details: { source: 'tmdb' as const, id: 0, year, genres: [] },
+    });
+    expect(matchByPoster(item(2004), all, [film]).kind).toBe('choose');
+    expect(matchByPoster(item(2023), all, [film]).kind).toBe('match');
+  });
+
+  it.each([
+    ['name', similar],
+    ['type', tmdb('Monster', { type: 'movie' })],
+  ])('puts a result with the saved poster but another %s first and asks', (_, other) => {
+    expect(matchByPoster(saved('Monster'), [series, film, other], [other])).toEqual({
+      kind: 'choose',
+      candidates: [marked(other), series, film],
+    });
+  });
+
+  it('keeps the choice as it was when no result has the saved poster', () => {
+    expect(matchByPoster(saved('Monster'), all, [])).toEqual({ kind: 'choose', candidates: all });
   });
 });
 

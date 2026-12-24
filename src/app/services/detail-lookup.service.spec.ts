@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import { createDefaultStorageData } from '../domain/storage-schema';
 import { Item } from '../models/item.model';
 import { DetailLookupService } from './detail-lookup.service';
+import { ImageStorageService } from './image-storage.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { CollectionConflictError, StorageService } from './storage.service';
 import { TmdbSettingsService } from './tmdb-settings.service';
@@ -515,5 +516,175 @@ describe('DetailLookupService', () => {
     expect(titlesOf(retry)[0]).toBe('Title 1');
     await answerAnilist(retry);
     expect(lookup.filled()).toBe(5);
+  });
+
+  describe('with a saved poster', () => {
+    const FLAT = 1;
+    const SAVED = 2;
+    const OTHER = 3;
+    const coverUrl = (id: number) => `https://s4.anilist.co/${id}.jpg`;
+    const picture = (seed: number) => new Blob(['x'.repeat(seed)], { type: 'image/jpeg' });
+    const closeBitmap = vi.fn();
+    let savedPicture: number | undefined;
+
+    beforeEach(() => {
+      savedPicture = SAVED;
+      closeBitmap.mockClear();
+      vi.stubGlobal('createImageBitmap', ({ size }: Blob) =>
+        Promise.resolve({ seed: size, close: closeBitmap }),
+      );
+      vi.stubGlobal(
+        'OffscreenCanvas',
+        class {
+          private seed = 0;
+          getContext() {
+            return {
+              drawImage: ({ seed }: { seed: number }) => (this.seed = seed),
+              getImageData: (_x: number, _y: number, width: number, height: number) => ({
+                data: Uint8ClampedArray.from({ length: width * height * 4 }, (_, index) =>
+                  this.seed === FLAT ? 128 : (Math.floor(index / 4) ** 2 * this.seed * 37) % 251,
+                ),
+              }),
+            };
+          }
+        },
+      );
+    });
+
+    async function setupPosters(items: (Partial<Item> & { title: string })[]) {
+      await setup(items.map((item) => ({ posterId: 'mine', ...item })));
+      vi.spyOn(TestBed.inject(ImageStorageService), 'get').mockImplementation((id) =>
+        Promise.resolve(savedPicture ? { id, blob: picture(savedPicture) } : undefined),
+      );
+    }
+
+    const covers = (count: number, fields: object) => (title: string) =>
+      Array.from({ length: count }, (_, index) =>
+        media(index + 1, title, { coverImage: { large: coverUrl(index + 1) }, ...fields }),
+      );
+
+    function downloads() {
+      return http.match(({ url }) => url.startsWith('https://s4.anilist.co/'));
+    }
+
+    async function search(count: number, fields = {}) {
+      lookup.start();
+      await answerAnilist(anilistRequests()[0], covers(count, fields));
+      return downloads();
+    }
+
+    it('fills in the only result of that name with the saved poster', async () => {
+      await setupPosters([{ title: 'Monster' }]);
+      const [first, second] = await search(2);
+      first.flush(picture(OTHER));
+      second.flush(picture(SAVED));
+      await flush();
+      expect(detailsOf('i0')).toMatchObject({ source: 'anilist', id: 2 });
+      expect(lookup.filled()).toBe(1);
+      expect(closeBitmap).toHaveBeenCalledTimes(3);
+    });
+
+    it('asks and marks the results when two of them have the saved poster', async () => {
+      await setupPosters([{ title: 'Monster' }]);
+      const [first, ...others] = await search(3);
+      first.flush(picture(OTHER));
+      others.forEach((request) => request.flush(picture(SAVED)));
+      await flush();
+      expect(lookup.choices()[0].candidates.map(({ id, samePoster }) => [id, samePoster])).toEqual([
+        [2, true],
+        [3, true],
+        [1, undefined],
+      ]);
+    });
+
+    it('does not save a poster match without runtime and genres', async () => {
+      await setupPosters([{ title: 'Monster' }]);
+      const [first, second] = await search(2, { duration: null, genres: [] });
+      first.flush(picture(SAVED));
+      second.flush(picture(OTHER));
+      await flush();
+      expect(detailsOf('i0')).toBeUndefined();
+      expect(lookup.withoutResult()).toHaveLength(1);
+    });
+
+    it('downloads nothing for a clear match', async () => {
+      await setupPosters([{ title: 'Monster' }]);
+      expect(await search(1)).toEqual([]);
+      expect(lookup.filled()).toBe(1);
+    });
+
+    it('downloads nothing for a title without a poster', async () => {
+      await setupPosters([{ title: 'Monster', posterId: undefined }]);
+      expect(await search(2)).toEqual([]);
+      expect(lookup.choices()).toHaveLength(1);
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['flat', FLAT],
+    ])('downloads nothing when the saved image is %s', async (_, seed) => {
+      savedPicture = seed;
+      await setupPosters([{ title: 'Monster' }]);
+      expect(await search(2)).toEqual([]);
+      expect(lookup.choices()).toHaveLength(1);
+    });
+
+    it('downloads at most four posters at the same time across titles', async () => {
+      await setupPosters([{ title: 'Monster' }, { title: 'Trigun' }]);
+      const active = await search(3);
+      expect(active).toHaveLength(4);
+      active[0].flush(picture(OTHER));
+      await flush();
+      expect(downloads()).toHaveLength(1);
+    });
+
+    it.each([404, 429])('ignores a poster that fails with status %i', async (status) => {
+      await setupPosters([{ title: 'Monster' }]);
+      const [broken, working] = await search(2);
+      broken.flush(new Blob(), { status, statusText: 'Error' });
+      working.flush(picture(SAVED));
+      await flush();
+      expect(detailsOf('i0')).toMatchObject({ id: 2 });
+      expect(lookup.failed()).toEqual([]);
+    });
+
+    it('asks when a poster does not arrive within ten seconds', async () => {
+      await setupPosters([{ title: 'Monster' }]);
+      const [slow, other] = await search(2);
+      other.flush(picture(OTHER));
+      await advance(9900);
+      expect(lookup.phase()).toBe('running');
+      await advance(100);
+      expect(slow.cancelled).toBe(true);
+      expect(lookup.phase()).toBe('finished');
+      expect(lookup.choices()[0].candidates.map(({ id }) => id)).toEqual([1, 2]);
+    });
+
+    it('cancels active and queued downloads on stop', async () => {
+      await setupPosters([{ title: 'Monster' }]);
+      const active = await search(6);
+      expect(active).toHaveLength(4);
+      lookup.stop();
+      expect(active.every(({ cancelled }) => cancelled)).toBe(true);
+      await advance(20_000);
+      expect(downloads()).toEqual([]);
+      expect(lookup.canContinue()).toBe(true);
+    });
+
+    it('does not save the match when the saved poster changed during the run', async () => {
+      await setupPosters([{ title: 'Monster' }]);
+      const [first, second] = await search(2);
+      await settle(
+        storage.mutate((draft) => {
+          delete draft.items['i0'].posterId;
+        }),
+      );
+      first.flush(picture(SAVED));
+      second.flush(picture(OTHER));
+      await flush();
+      expect(lookup.phase()).toBe('finished');
+      expect(detailsOf('i0')).toBeUndefined();
+      expect(lookup.canStart()).toBe(true);
+    });
   });
 });

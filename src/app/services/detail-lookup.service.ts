@@ -17,8 +17,16 @@ import {
 } from 'rxjs';
 import { ItemDetails, ReadonlyItem } from '../models/item.model';
 import { DetailCandidate, ProviderDetails } from '../models/suggestion.model';
-import { lookupKey, matchDetails, needsDetails } from '../domain/detail-match';
+import {
+  DetailChoice,
+  lookupKey,
+  matchByPoster,
+  matchDetails,
+  needsDetails,
+  posterCandidates,
+} from '../domain/detail-match';
 import { AnilistSuggestionService } from './anilist-suggestion.service';
+import { PosterComparisonService } from './poster-comparison.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { RequestLane } from './request-lane';
 import { SuggestionSearchService } from './suggestion-search.service';
@@ -31,7 +39,7 @@ const ANILIST_TITLE_GAP_MS = 2100;
 const TMDB_MAX_CONCURRENT = 4;
 
 type Outcome =
-  | { kind: 'choose'; candidates: DetailCandidate[]; saving?: boolean; error?: string }
+  | { kind: 'choose'; candidates: DetailChoice[]; saving?: boolean; error?: string }
   | { kind: 'none' }
   | { kind: 'failed' }
   | { kind: 'skipped' };
@@ -51,6 +59,7 @@ export class DetailLookupService {
   private readonly anilist = inject(AnilistSuggestionService);
   private readonly tmdb = inject(TmdbSuggestionService);
   private readonly suggestions = inject(SuggestionSearchService);
+  private readonly posters = inject(PosterComparisonService);
 
   private readonly lanes: Record<DetailCandidate['source'], RequestLane> = {
     anilist: new RequestLane(1, ANILIST_TITLE_GAP_MS),
@@ -177,9 +186,17 @@ export class DetailLookupService {
         ? this.send('tmdb', () => this.tmdb.findCandidates(this.toQuery(item)))
         : of([]);
     return others$.pipe(
-      switchMap((others): Observable<LookupResult['result']> => {
-        const match = matchDetails(item, [...anime, ...others]);
-        return match.kind === 'match'
+      switchMap((others) => {
+        const candidates = [...anime, ...others];
+        const match = matchDetails(item, candidates);
+        return match.kind === 'choose' && item.posterId
+          ? this.posters
+              .findSamePoster(item.posterId, posterCandidates(item, match.candidates, candidates))
+              .pipe(map((samePoster) => matchByPoster(item, match.candidates, samePoster)))
+          : of(match);
+      }),
+      switchMap((match): Observable<LookupResult['result']> =>
+        match.kind === 'match'
           ? this.loadDetails(match.candidate).pipe(
               map((details) =>
                 needsDetails({ details })
@@ -187,8 +204,8 @@ export class DetailLookupService {
                   : { kind: 'found' as const, details },
               ),
             )
-          : of(match);
-      }),
+          : of(match),
+      ),
       catchError(() => of({ kind: 'failed' as const })),
       map((result) => ({ item, result })),
     );
