@@ -2,15 +2,9 @@ import { DestroyRef, Injectable, NgZone, inject, computed, effect, signal } from
 import { DOCUMENT } from '@angular/common';
 import { WatchListService } from './watch-list.service';
 import { ReadonlyItem as Item } from '../models/item.model';
-import { getMostRecentWatchDate } from '../utils/progress.utils';
-import { getCurrentEpisodeAirDate, startOfLocalDay } from '../domain/episode-release';
+import { hasAiredCurrentEpisode, startOfLocalDay } from '../domain/episode-release';
 import { activeDeferralUntil } from '../domain/availability-deferral';
-
-function byLeastRecentlyWatched(a: Item, b: Item) {
-  return (
-    new Date(getMostRecentWatchDate(a)).getTime() - new Date(getMostRecentWatchDate(b)).getTime()
-  );
-}
+import { recommendMovie, recommendSeries } from '../domain/recommendation';
 
 @Injectable({
   providedIn: 'root',
@@ -56,31 +50,7 @@ export class RoundRobinService {
     });
   }
 
-  nextSeries = computed(() => {
-    const series = this.watchListService.inProgressSeries();
-
-    if (series.length === 0) {
-      return null;
-    }
-
-    const sorted = [...series].sort(byLeastRecentlyWatched);
-
-    const today = new Date(this.now());
-    const watchable = sorted.filter(
-      (s) => this.hasAiredCurrentEpisode(s, today) && !this.activeDeferralUntil(s),
-    );
-    if (watchable.length === 0) {
-      return null;
-    }
-
-    for (const s of watchable) {
-      if (this.canSuggestSeries(s.id, watchable)) {
-        return s;
-      }
-    }
-
-    return watchable[0];
-  });
+  nextSeries = computed(() => recommendSeries(this.watchListService.items(), this.now()));
 
   activeDeferralUntil(item: Item) {
     return activeDeferralUntil(item, this.now());
@@ -89,7 +59,7 @@ export class RoundRobinService {
   allDeferredUntil = computed(() => {
     const aired = this.watchListService
       .inProgressSeries()
-      .filter((item) => this.hasAiredCurrentEpisode(item, new Date(this.now())));
+      .filter((item) => hasAiredCurrentEpisode(item, new Date(this.now())));
     const expiries = aired.map((item) => this.activeDeferralUntil(item));
     if (!expiries.length || expiries.some((until) => !until)) return null;
     return expiries.reduce<string | null>(
@@ -99,22 +69,5 @@ export class RoundRobinService {
     );
   });
 
-  nextMovie = computed(() => {
-    const movies = this.watchListService.inProgressMovies();
-
-    if (movies.length === 0) {
-      return null;
-    }
-
-    return [...movies].sort(byLeastRecentlyWatched)[0];
-  });
-
-  private canSuggestSeries(seriesId: string, series: readonly Item[]) {
-    return series.every((s) => s.id === seriesId || s.watchHistory.length > 0);
-  }
-
-  hasAiredCurrentEpisode(series: Item, today = new Date()): boolean {
-    const airDate = getCurrentEpisodeAirDate(series);
-    return !airDate || airDate.getTime() <= startOfLocalDay(today).getTime();
-  }
+  nextMovie = computed(() => recommendMovie(this.watchListService.items()));
 }

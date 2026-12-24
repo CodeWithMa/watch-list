@@ -118,4 +118,113 @@ describe('StatsService', () => {
 
     expect(stats.avgTimeToComplete()).toBe('N/A');
   });
+
+  function recommendationItem(id: string, recommendedIds: (string | undefined)[], rejections = 0) {
+    const date = '2026-01-02';
+    return {
+      ...item(id, 'series', 'in-progress'),
+      watchHistory: recommendedIds.map((recommendedId, day) => ({
+        date: new Date(Date.UTC(2026, 0, 2 + day)).toISOString(),
+        recommendedId,
+      })),
+      statusHistory: [
+        { status: 'in-progress' as const, date },
+        ...Array.from({ length: rejections }, () => ({
+          status: 'paused' as const,
+          date,
+          recommended: true as const,
+        })),
+      ],
+    };
+  }
+
+  it('summarizes followed, dodged and rejected recommendations without counting new titles', () => {
+    const stats = setup(
+      [
+        recommendationItem('a', ['a', 'a', undefined, 'b'], 1),
+        recommendationItem('b', ['a', 'a', 'b']),
+      ],
+      [],
+    );
+
+    expect(stats.recommendations()).toEqual({ followed: 3, dodged: 2, rejected: 1, hitRate: 50 });
+  });
+
+  it.each([
+    [['a', 'b', 'b'], 33],
+    [['a', 'a', 'b'], 67],
+  ])('rounds the hit rate of %j to %i percent', (recommendedIds, hitRate) => {
+    const stats = setup([recommendationItem('a', recommendedIds)], []);
+
+    expect(stats.recommendations()?.hitRate).toBe(hitRate);
+  });
+
+  it('still counts a dodge after the passed-over title was deleted', () => {
+    const stats = setup([recommendationItem('a', [undefined, 'deleted'])], []);
+
+    expect(stats.recommendations()).toEqual({ followed: 0, dodged: 1, rejected: 0, hitRate: 0 });
+  });
+
+  it('has no recommendation summary when only new titles and unlabelled entries exist', () => {
+    const stats = setup([recommendationItem('a', ['b', undefined])], []);
+
+    expect(stats.recommendations()).toBeNull();
+  });
+
+  describe('sittings', () => {
+    function outcomes(...entries: [date: string, recommendedId?: string][]) {
+      const watched = {
+        ...item('a', 'series', 'in-progress'),
+        watchHistory: entries.map(([date, recommendedId]) => ({ date, recommendedId })),
+      };
+      return setup([watched], []).recommendations();
+    }
+
+    it('counts one follow when more episodes are watched in the same sitting', () => {
+      expect(
+        outcomes(
+          ['2026-01-02T18:00:00.000Z', 'a'],
+          ['2026-01-02T18:30:00.000Z', 'b'],
+          ['2026-01-02T19:00:00.000Z', 'b'],
+          ['2026-01-02T19:30:00.000Z', 'b'],
+        ),
+      ).toEqual({ followed: 1, dodged: 0, rejected: 0, hitRate: 100 });
+    });
+
+    it.each([
+      ['continues a sitting after exactly 6 hours', '2026-01-02T18:00:00.000Z', 0],
+      ['starts a new sitting after just over 6 hours', '2026-01-02T18:00:00.001Z', 1],
+    ])('%s', (_, date, dodged) => {
+      expect(outcomes(['2026-01-02T12:00:00.000Z', 'a'], [date, 'b'])).toMatchObject({
+        followed: 1,
+        dodged,
+      });
+    });
+
+    it('keeps a long chain of short gaps in one sitting', () => {
+      expect(
+        outcomes(
+          ['2026-01-02T10:00:00.000Z', 'a'],
+          ['2026-01-02T15:00:00.000Z', 'b'],
+          ['2026-01-02T20:00:00.000Z', 'b'],
+        ),
+      ).toMatchObject({ followed: 1, dodged: 0 });
+    });
+
+    it('measures the gap from a previous entry without a stored recommendation', () => {
+      expect(outcomes(['2026-01-02T18:00:00.000Z'], ['2026-01-02T19:00:00.000Z', 'b'])).toBeNull();
+    });
+
+    it('does not count the next episode of a brand-new title in the same sitting as a dodge', () => {
+      expect(
+        outcomes(['2026-01-02T18:00:00.000Z', 'b'], ['2026-01-02T18:30:00.000Z', 'b']),
+      ).toBeNull();
+    });
+
+    it('counts a dodge when the title is watched again the next day', () => {
+      expect(
+        outcomes(['2026-01-02T18:00:00.000Z', 'b'], ['2026-01-03T18:00:00.000Z', 'b']),
+      ).toMatchObject({ followed: 0, dodged: 1 });
+    });
+  });
 });

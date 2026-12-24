@@ -99,9 +99,9 @@ describe('WatchListService', () => {
       await service.markCompleted('i1');
 
       expect(statusHistory('i1')).toEqual([
-        { status: 'paused', date: paused },
+        { status: 'paused', date: paused, recommended: true },
         { status: 'in-progress', date: resumed },
-        { status: 'dropped', date: dropped },
+        { status: 'dropped', date: dropped, recommended: true },
         { status: 'completed', date: completed },
       ]);
     });
@@ -140,7 +140,7 @@ describe('WatchListService', () => {
 
       const paused = at(11);
       await service.updateItem('i1', { status: 'paused' });
-      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused }]);
+      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused, recommended: true }]);
     });
 
     it('compares an edited status with the stored status rather than the opened form', async () => {
@@ -154,7 +154,7 @@ describe('WatchListService', () => {
       await service.updateItem('i1', edit);
 
       expect(service.getItemById('i1')?.title).toBe('Renamed');
-      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused }]);
+      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused, recommended: true }]);
     });
 
     it('removes the recorded change on undo and keeps earlier ones', async () => {
@@ -166,10 +166,186 @@ describe('WatchListService', () => {
       const { value: second } = await service.markDropped('i1');
 
       await service.revertWatchChange(second!);
-      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused }]);
+      expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused, recommended: true }]);
       await service.revertWatchChange(first!);
       expect(service.getItemById('i1')?.status).toBe('in-progress');
       expect(service.getItemById('i1')).not.toHaveProperty('statusHistory');
+    });
+  });
+
+  describe('recommendation outcomes', () => {
+    const now = '2026-10-21T10:00:00.000Z';
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(now));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    const watching = (id: string, lastWatched?: string, options: Partial<Item> = {}) =>
+      createItem({
+        id,
+        status: 'in-progress',
+        watchHistory: lastWatched ? [{ date: lastWatched }] : [],
+        ...options,
+      });
+    const saveItems = (...items: Item[]) =>
+      saveData({ items: Object.fromEntries(items.map((item) => [item.id, item])) });
+    const recommendedIds = (id: string) =>
+      service.getItemById(id)?.watchHistory.map((entry) => entry.recommendedId);
+
+    it('stores the recommended title when it is followed, even as the only option', async () => {
+      await saveItems(watching('only'));
+
+      await service.markWatched('only');
+
+      expect(service.getItemById('only')?.watchHistory).toStrictEqual([
+        { date: now, season: 1, episode: 1, recommendedId: 'only' },
+      ]);
+    });
+
+    it('stores the passed-over title when another one is watched', async () => {
+      await saveItems(watching('next', '2026-10-01'), watching('other', '2026-10-02'));
+
+      await service.markWatched('other');
+
+      expect(recommendedIds('other')).toEqual([undefined, 'next']);
+      expect(recommendedIds('next')).toEqual([undefined]);
+    });
+
+    it('stores the passed-over title on the first watch of a new title', async () => {
+      await saveItems(watching('next', '2026-10-01'), createItem({ id: 'new' }));
+
+      await service.markWatched('new');
+
+      expect(recommendedIds('new')).toEqual(['next']);
+    });
+
+    it('stores nothing when there is no recommendation', async () => {
+      await saveItems(createItem({ id: 'new' }));
+
+      await service.markWatched('new');
+
+      expect(service.getItemById('new')?.watchHistory).toStrictEqual([
+        { date: now, season: 1, episode: 1 },
+      ]);
+    });
+
+    it('compares series and movies only with the recommendation of their own kind', async () => {
+      await saveItems(
+        watching('series', '2026-10-01'),
+        watching('ova', '2026-10-02', { type: 'ova' }),
+        watching('movie', '2026-09-01', { type: 'movie' }),
+        watching('other-movie', '2026-09-02', { type: 'movie' }),
+      );
+
+      await service.markWatched('ova');
+      await service.markWatched('other-movie');
+
+      expect(recommendedIds('ova')).toEqual([undefined, 'series']);
+      expect(recommendedIds('other-movie')).toEqual([undefined, 'movie']);
+    });
+
+    it('compares each queued watch with the recommendation valid at that point', async () => {
+      await saveItems(watching('a', '2026-10-01'), watching('b', '2026-10-02'));
+
+      await Promise.all([service.markWatched('a'), service.markWatched('a')]);
+
+      expect(recommendedIds('a')).toEqual([undefined, 'a', 'b']);
+    });
+
+    it('never stores a deferred or unaired title as the recommendation', async () => {
+      await saveItems(
+        watching('deferred', '2026-10-01'),
+        watching('unaired', '2026-10-02', {
+          progress: {
+            season: 1,
+            episode: 1,
+            seasons: [{ seasonNumber: 1, firstEpisodeAirDate: '2026-10-28' }],
+          },
+        }),
+        watching('available', '2026-10-03'),
+        watching('other', '2026-10-04'),
+      );
+      await service.deferEpisode('deferred', 1);
+
+      await service.markWatched('other');
+
+      expect(recommendedIds('other')).toEqual([undefined, 'available']);
+    });
+
+    const rejections = [
+      ['pausing', 'paused', () => service.markPaused('next')],
+      ['dropping', 'dropped', () => service.markDropped('next')],
+      ['pausing in the form', 'paused', () => service.updateItem('next', { status: 'paused' })],
+      ['dropping in the form', 'dropped', () => service.updateItem('next', { status: 'dropped' })],
+    ] as const;
+
+    it.each(rejections)('marks %s the recommended title', async (_, status, reject) => {
+      await saveItems(watching('next', '2026-10-01'), watching('other', '2026-10-02'));
+
+      await reject();
+
+      expect(service.getItemById('next')?.statusHistory).toStrictEqual([
+        { status, date: now, recommended: true },
+      ]);
+    });
+
+    it.each(rejections)('does not mark %s another title', async (_, status, reject) => {
+      await saveItems(watching('first', '2026-10-01'), watching('next', '2026-10-02'));
+
+      await reject();
+
+      expect(service.getItemById('next')?.statusHistory).toStrictEqual([{ status, date: now }]);
+    });
+
+    it('does not mark completing the recommended title', async () => {
+      await saveItems(watching('quick'), watching('form', undefined, { type: 'movie' }));
+
+      await service.markCompleted('quick');
+      await service.updateItem('form', { status: 'completed' });
+
+      for (const id of ['quick', 'form']) {
+        expect(service.getItemById(id)?.statusHistory).toStrictEqual([
+          { status: 'completed', date: now },
+        ]);
+      }
+    });
+
+    it('records nothing when the recommended title is deferred or snoozed', async () => {
+      await saveItems(
+        watching('next', '2026-10-01', {
+          progress: {
+            season: 1,
+            episode: 1,
+            seasons: [{ seasonNumber: 1, firstEpisodeAirDate: '2026-10-01' }],
+          },
+        }),
+      );
+
+      await service.deferEpisode('next', 1);
+      await service.clearDeferral('next');
+      await service.snoozeOneWeek('next');
+
+      expect(service.getItemById('next')?.progress?.seasons[0].snoozeCount).toBe(1);
+      expect(service.getItemById('next')?.watchHistory).toStrictEqual([{ date: '2026-10-01' }]);
+      expect(service.getItemById('next')).not.toHaveProperty('statusHistory');
+    });
+
+    it('removes the outcome on undo', async () => {
+      await saveItems(watching('next', '2026-10-01'));
+      const original = service.getItemById('next');
+
+      const { value: watched } = await service.markWatched('next');
+      expect(recommendedIds('next')).toEqual([undefined, 'next']);
+      await service.revertWatchChange(watched!);
+      expect(service.getItemById('next')).toEqual(original);
+
+      const { value: dropped } = await service.markDropped('next');
+      expect(service.getItemById('next')?.statusHistory?.[0].recommended).toBe(true);
+      await service.revertWatchChange(dropped!);
+      expect(service.getItemById('next')).toEqual(original);
     });
   });
 
@@ -832,22 +1008,6 @@ describe('WatchListService', () => {
       });
 
       expect(service.inProgressSeries().map((i) => i.id)).toEqual(['series']);
-    });
-
-    it('inProgressMovies only includes in-progress movies', async () => {
-      await saveData({
-        items: {
-          series: createItem({
-            id: 'series',
-            type: 'series',
-            status: 'in-progress',
-            isAdult: false,
-          }),
-          movie: createItem({ id: 'movie', type: 'movie', status: 'in-progress', isAdult: false }),
-        },
-      });
-
-      expect(service.inProgressMovies().map((i) => i.id)).toEqual(['movie']);
     });
   });
 

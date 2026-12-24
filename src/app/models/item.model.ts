@@ -22,11 +22,13 @@ export interface WatchHistoryEntry {
   date: string;
   season?: number;
   episode?: number;
+  recommendedId?: string;
 }
 
 export interface StatusChange {
   status: ItemStatus;
   date: string;
+  recommended?: true;
 }
 
 export interface AvailabilityDeferral {

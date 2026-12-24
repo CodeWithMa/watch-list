@@ -56,3 +56,8 @@ export function startOfLocalDay(date: Date) {
   day.setHours(0, 0, 0, 0);
   return day;
 }
+
+export function hasAiredCurrentEpisode(item: ReadonlyItem, today: Date) {
+  const airDate = getCurrentEpisodeAirDate(item);
+  return !airDate || airDate.getTime() <= startOfLocalDay(today).getTime();
+}

@@ -3,6 +3,7 @@ import { RoundRobinService } from './round-robin.service';
 import { WatchListService } from './watch-list.service';
 import { StorageService } from './storage.service';
 import { IDBFactory } from 'fake-indexeddb';
+import { hasAiredCurrentEpisode } from '../domain/episode-release';
 import { Item } from '../models/item.model';
 import { CURRENT_SCHEMA_VERSION } from '../models/storage.model';
 import { vi } from 'vitest';
@@ -80,8 +81,8 @@ describe('RoundRobinService', () => {
       firstEpisodeAirDate: '2026-05-01',
     });
 
-    expect(service.hasAiredCurrentEpisode(series, new Date(2026, 4, 14))).toBe(false);
-    expect(service.hasAiredCurrentEpisode(series, new Date(2026, 4, 15))).toBe(true);
+    expect(hasAiredCurrentEpisode(series, new Date(2026, 4, 14))).toBe(false);
+    expect(hasAiredCurrentEpisode(series, new Date(2026, 4, 15))).toBe(true);
   });
 
   it('returns null when no in-progress series', async () => {
@@ -190,6 +191,19 @@ describe('RoundRobinService', () => {
     expect(service.nextMovie()?.id).toBe('m2');
   });
 
+  it('recommends only in-progress movies', async () => {
+    const movie = {
+      ...createSeries({ id: 'paused', title: 'Paused', createdAt: '2026-01-01' }),
+      type: 'movie' as const,
+      status: 'paused' as const,
+    };
+    await saveItems([
+      movie,
+      { ...movie, id: 'watching', status: 'in-progress', createdAt: '2026-02-01' },
+    ]);
+    expect(service.nextMovie()?.id).toBe('watching');
+  });
+
   it('hasAiredCurrentEpisode returns true for non-episodic or missing progress', () => {
     const movie: Item = {
       id: 'm1',
@@ -206,7 +220,7 @@ describe('RoundRobinService', () => {
         seasons: [{ seasonNumber: 1, totalEpisodes: 10, firstEpisodeAirDate: '2099-01-01' }],
       },
     };
-    expect(service.hasAiredCurrentEpisode(movie)).toBe(true);
+    expect(hasAiredCurrentEpisode(movie, new Date())).toBe(true);
 
     const noProgress: Item = {
       id: 's1',
@@ -218,14 +232,14 @@ describe('RoundRobinService', () => {
       watchHistory: [],
       createdAt: '2026-01-01T00:00:00.000Z',
     };
-    expect(service.hasAiredCurrentEpisode(noProgress)).toBe(true);
+    expect(hasAiredCurrentEpisode(noProgress, new Date())).toBe(true);
 
     const noAirDate = createSeries({
       id: 's2',
       title: 'S2',
       createdAt: '2026-01-01T00:00:00.000Z',
     });
-    expect(service.hasAiredCurrentEpisode(noAirDate)).toBe(true);
+    expect(hasAiredCurrentEpisode(noAirDate, new Date())).toBe(true);
   });
 
   it('hasAiredCurrentEpisode returns true for invalid air date or missing episode date', () => {
@@ -235,7 +249,7 @@ describe('RoundRobinService', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       firstEpisodeAirDate: 'not-a-date',
     });
-    expect(service.hasAiredCurrentEpisode(invalidDate)).toBe(true);
+    expect(hasAiredCurrentEpisode(invalidDate, new Date())).toBe(true);
 
     const missingSeason = createSeries({
       id: 'miss',
@@ -249,7 +263,7 @@ describe('RoundRobinService', () => {
       episode: 1,
       seasons: [{ seasonNumber: 1, totalEpisodes: 10, firstEpisodeAirDate: '2026-05-01' }],
     };
-    expect(service.hasAiredCurrentEpisode(missingSeason)).toBe(true);
+    expect(hasAiredCurrentEpisode(missingSeason, new Date())).toBe(true);
   });
 
   it('hasAiredCurrentEpisode handles episode offset correctly', () => {
@@ -260,7 +274,7 @@ describe('RoundRobinService', () => {
       episode: 1,
       firstEpisodeAirDate: '2026-05-01',
     });
-    expect(service.hasAiredCurrentEpisode(series, new Date(2026, 4, 1))).toBe(true);
+    expect(hasAiredCurrentEpisode(series, new Date(2026, 4, 1))).toBe(true);
     const ep2 = createSeries({
       id: 's2',
       title: 'S2',
@@ -268,8 +282,8 @@ describe('RoundRobinService', () => {
       episode: 2,
       firstEpisodeAirDate: '2026-05-01',
     });
-    expect(service.hasAiredCurrentEpisode(ep2, new Date(2026, 4, 7))).toBe(false);
-    expect(service.hasAiredCurrentEpisode(ep2, new Date(2026, 4, 8))).toBe(true);
+    expect(hasAiredCurrentEpisode(ep2, new Date(2026, 4, 7))).toBe(false);
+    expect(hasAiredCurrentEpisode(ep2, new Date(2026, 4, 8))).toBe(true);
   });
 
   it('treats invalid year/month/day as unknown release metadata', () => {
@@ -279,7 +293,7 @@ describe('RoundRobinService', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       firstEpisodeAirDate: 'bad-01-01',
     });
-    expect(service.hasAiredCurrentEpisode(badYear)).toBe(true);
+    expect(hasAiredCurrentEpisode(badYear, new Date())).toBe(true);
 
     const badMonth = createSeries({
       id: 'bad2',
@@ -287,7 +301,7 @@ describe('RoundRobinService', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       firstEpisodeAirDate: '2026-00-01',
     });
-    expect(service.hasAiredCurrentEpisode(badMonth)).toBe(true);
+    expect(hasAiredCurrentEpisode(badMonth, new Date())).toBe(true);
   });
 
   describe('local-day refresh', () => {
