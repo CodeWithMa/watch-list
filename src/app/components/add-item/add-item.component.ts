@@ -130,9 +130,10 @@ export class AddItemComponent {
 
   onTitleChanged(title: string): void {
     this.title.set(title);
+    this.search.setQuery(title);
+    if (this.selected.value?.suggestion.title.trim() === title.trim()) return;
     this.autofillPatch.set(null);
     this.selected.next(null);
-    this.search.setQuery(title);
   }
 
   onSearchProviderChanged(source: SuggestionSource): void {

@@ -791,6 +791,47 @@ describe('AddItemComponent', () => {
       expect(savedItem().details).toBeUndefined();
     });
 
+    it.each([
+      { edit: ' Star Wars ', saved: { title: 'Star Wars', runtimeMinutes: 121, totalEpisodes: 3 } },
+      { edit: 'Star Wars 2', saved: { title: 'Star Wars 2' } },
+    ])('submits the form after the picked title is edited to "$edit"', async ({ edit, saved }) => {
+      const response = new Subject<ProviderDetails>();
+      suggestionSearchService.search.mockReturnValue(of([{ ...series, title: 'Star Wars' }]));
+      suggestionSearchService.getDetails.mockReturnValue(response);
+      const { fixture } = open();
+      const root = fixture.nativeElement as HTMLElement;
+      const type = async (title: string) => {
+        const input = root.querySelector<HTMLInputElement>('#title')!;
+        input.value = title;
+        input.dispatchEvent(new Event('input'));
+        await vi.advanceTimersByTimeAsync(400);
+        fixture.detectChanges();
+      };
+      await vi.advanceTimersByTimeAsync(0);
+      await type('Star');
+      [...root.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('(2008)'))!
+        .click();
+      fixture.detectChanges();
+      await type(edit);
+      response.next({
+        seasons: [{ seasonNumber: 1, totalEpisodes: 3 }],
+        runtimeMinutes: 121,
+        genres: ['Adventure'],
+      });
+      response.complete();
+      fixture.detectChanges();
+      root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      const { title, details, progress } = savedItem();
+      expect({
+        title,
+        runtimeMinutes: details?.runtimeMinutes,
+        totalEpisodes: progress?.seasons.at(0)?.totalEpisodes,
+      }).toEqual(saved);
+    });
+
     it('saves only the details of the second suggestion while the first is still loading', async () => {
       const first = new Subject<ProviderDetails>();
       const second = new Subject<ProviderDetails>();
