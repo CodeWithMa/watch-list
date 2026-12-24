@@ -17,6 +17,7 @@ import { SuggestionSource } from '../../models/item.model';
 import { environment } from '../../../environments/environment';
 import { CollectionConflictError, StorageService } from '../../services/storage.service';
 import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recovery.component';
+import { DetailLookupComponent } from '../detail-lookup/detail-lookup.component';
 import { DiscussionSettingsComponent } from '../discussion-settings/discussion-settings.component';
 
 const TITLE_LANGUAGE_LABELS: Record<TitleLanguage, string> = {
@@ -32,6 +33,7 @@ const TITLE_LANGUAGE_LABELS: Record<TitleLanguage, string> = {
     DatePipe,
     FilePickerFocusDirective,
     ConflictRecoveryComponent,
+    DetailLookupComponent,
     DiscussionSettingsComponent,
   ],
   template: `
@@ -271,6 +273,8 @@ const TITLE_LANGUAGE_LABELS: Record<TitleLanguage, string> = {
           }
         </ol>
       </div>
+
+      <app-detail-lookup />
 
       <h2 class="settings-heading">Anime Suggestions</h2>
       <div class="settings-card">

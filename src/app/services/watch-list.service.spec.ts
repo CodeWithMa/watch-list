@@ -54,6 +54,40 @@ describe('WatchListService', () => {
     });
   });
 
+  it('fills details in one write and skips titles that changed since the lookup', async () => {
+    const details = { source: 'anilist' as const, id: 7, genres: ['Drama'] };
+    const complete = { source: 'tmdb' as const, id: 1, runtimeMinutes: 47, genres: [] };
+    const incomplete = { source: 'tmdb' as const, id: 2, genres: [] };
+    const items = [
+      createItem({ id: 'empty', title: 'Same' }),
+      createItem({ id: 'incomplete', title: 'Same', details: incomplete }),
+      createItem({ id: 'complete', title: 'Same', details: complete }),
+      createItem({ id: 'renamed', title: 'New name' }),
+      createItem({ id: 'retyped', title: 'Same', type: 'movie' }),
+    ];
+    await saveData({ items: Object.fromEntries(items.map((item) => [item.id, item])) });
+    const writes = vi.spyOn(storageService, 'mutate');
+
+    const { value } = await service.fillDetails(
+      [...items.map(({ id }) => id), 'deleted', '__proto__'].map((itemId) => ({
+        itemId,
+        title: 'Same',
+        type: 'series',
+        details,
+      })),
+    );
+
+    expect(value).toEqual(['empty', 'incomplete']);
+    expect(writes).toHaveBeenCalledTimes(1);
+    const stored = storageService.getData().items;
+    expect(stored['empty'].details).toEqual(details);
+    expect(stored['incomplete'].details).toEqual(details);
+    expect(stored['complete'].details).toEqual(complete);
+    expect(stored['renamed'].details).toBeUndefined();
+    expect(stored['retyped'].details).toBeUndefined();
+    expect(Object.keys(stored)).toHaveLength(5);
+  });
+
   it('keeps provider details through edits, watch actions, undo and reload', async () => {
     const details = {
       source: 'tmdb' as const,
@@ -1067,6 +1101,7 @@ describe('WatchListService', () => {
       isAdult: options.isAdult ?? false,
       createdAt: options.createdAt ?? '2026-04-01T10:00:00.000Z',
       progress: options.progress,
+      details: options.details,
     };
   }
 });
