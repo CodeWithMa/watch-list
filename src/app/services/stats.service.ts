@@ -2,10 +2,36 @@ import { Injectable, inject, computed } from '@angular/core';
 import { WatchListService } from './watch-list.service';
 import { daysBetween, toLocalDateKey, toLocalDateKeyFromISO } from '../utils/date.utils';
 import { isEpisodicType } from '../domain/item.constants';
-import { ItemStatus } from '../models/item.model';
+import { ItemStatus, ReadonlyItem } from '../models/item.model';
 
 function emptyStatusCounts(): Record<ItemStatus, number> {
   return { 'not-started': 0, 'in-progress': 0, paused: 0, completed: 0, dropped: 0 };
+}
+
+const SITTING_GAP_MS = 6 * 60 * 60 * 1000;
+
+function startsSitting(history: ReadonlyItem['watchHistory'], index: number) {
+  return (
+    index === 0 ||
+    Date.parse(history[index].date) - Date.parse(history[index - 1].date) > SITTING_GAP_MS
+  );
+}
+
+function summarizeRecommendations(items: readonly ReadonlyItem[]) {
+  let followed = 0;
+  let dodged = 0;
+  let rejected = 0;
+  for (const item of items) {
+    for (const [index, { recommendedId }] of item.watchHistory.entries()) {
+      if (!recommendedId || !startsSitting(item.watchHistory, index)) continue;
+      if (recommendedId === item.id) followed++;
+      else if (index > 0) dodged++;
+    }
+    rejected += item.statusHistory?.filter((change) => change.recommended).length ?? 0;
+  }
+  const total = followed + dodged + rejected;
+  if (total === 0) return null;
+  return { followed, dodged, rejected, hitRate: Math.round((followed / total) * 100) };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -83,6 +109,8 @@ export class StatsService {
     if (rounded === 1) return '1 day';
     return `${rounded} days`;
   });
+
+  recommendations = computed(() => summarizeRecommendations(this.items()));
 
   private uniqueWatchDates = computed(() => {
     const dates = new Set<string>();

@@ -106,7 +106,6 @@ describe('StorageService', () => {
     const groups = TestBed.inject(GroupService);
     for (const array of [
       watch.items(),
-      watch.inProgressMovies(),
       watch.inProgressSeries(),
       watch.history(),
       groups.groups(),
@@ -475,6 +474,27 @@ describe('StorageService', () => {
     expect(reloaded.getData().items['movie'].statusHistory).toEqual(statusHistory);
   });
 
+  it('retains recommendation outcomes through reload and portable JSON import', async () => {
+    const service = createStorageService();
+    await service.initialize();
+    const data = dataWithMovie();
+    const movie: Item = {
+      ...data.items.movie,
+      status: 'dropped',
+      watchHistory: [{ date: '2026-01-01T10:00:00.000Z', recommendedId: 'other' }],
+      statusHistory: [{ status: 'dropped', date: '2026-01-02T10:00:00.000Z', recommended: true }],
+    };
+    await service.replaceData({ ...data, items: { movie } });
+    const reloaded = createStorageService();
+    await reloaded.initialize();
+    expect(reloaded.getData().items['movie']).toEqual(movie);
+
+    const portable: unknown = JSON.parse(JSON.stringify(reloaded.getData()));
+    await reloaded.replaceData(data);
+    await reloaded.importDataWithImages(portable, []);
+    expect(reloaded.getData().items['movie']).toEqual(movie);
+  });
+
   it('replaces malformed persisted data with the default dataset', async () => {
     const firstService = createStorageService();
     await firstService.initialize();
@@ -766,22 +786,30 @@ describe('StorageService', () => {
     database.close();
   });
 
-  it('loads a version 12 collection unchanged without inventing status dates or a recovery backup', async () => {
-    await createStorageService().initialize();
-    const database = await openTestDatabase();
-    const legacy = { ...dataWithMovie(), schemaVersion: 12 };
-    await writeRecord(database, legacy);
+  it.each([
+    [12, 'status dates'],
+    [13, 'recommendation outcomes'],
+  ])(
+    'loads a version %i collection unchanged without inventing %s or a recovery backup',
+    async (schemaVersion) => {
+      await createStorageService().initialize();
+      const database = await openTestDatabase();
+      const { items, ...rest } = dataWithMovie();
+      const watched = { movie: { ...items.movie, watchHistory: [{ date: '2026-01-01' }] } };
+      const legacy = { ...rest, items: watched, schemaVersion };
+      await writeRecord(database, legacy);
 
-    const service = createStorageService();
-    await service.initialize();
+      const service = createStorageService();
+      await service.initialize();
 
-    const persisted = await readRecord<Record<string, unknown>>(database, 'watch-list-data');
-    expect(persisted?.['schemaVersion']).toBe(13);
-    expect(persisted?.['items']).toStrictEqual(legacy.items);
-    expect(service.getData().items).toStrictEqual(legacy.items);
-    expect(await service.getRecoveryBackups()).toEqual([]);
-    database.close();
-  });
+      const persisted = await readRecord<Record<string, unknown>>(database, 'watch-list-data');
+      expect(persisted?.['schemaVersion']).toBe(14);
+      expect(persisted?.['items']).toStrictEqual(legacy.items);
+      expect(service.getData().items).toStrictEqual(legacy.items);
+      expect(await service.getRecoveryBackups()).toEqual([]);
+      database.close();
+    },
+  );
 
   it('backs up original persisted data before repairing a missing group without dropping records', async () => {
     const service = createStorageService();

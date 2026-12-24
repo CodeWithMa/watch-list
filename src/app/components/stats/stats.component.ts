@@ -110,6 +110,44 @@ import { StatsDailyActivityComponent } from './stats-daily-activity/stats-daily-
             </div>
           </section>
 
+          @if (recommendations(); as outcomes) {
+            <section>
+              <h2 class="section-title">Recommendations</h2>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="card p-4 text-center">
+                  <div class="text-xl font-semibold text-accent-primary">
+                    {{ outcomes.hitRate }}%
+                  </div>
+                  <div class="text-xs text-light-font-muted dark:text-dark-font-muted mt-1">
+                    Hit Rate
+                  </div>
+                </div>
+                <div class="card p-4 text-center">
+                  <div class="text-xl font-semibold text-accent-success">
+                    {{ outcomes.followed }}
+                  </div>
+                  <div class="text-xs text-light-font-muted dark:text-dark-font-muted mt-1">
+                    Followed
+                  </div>
+                </div>
+                <div class="card p-4 text-center">
+                  <div class="text-xl font-semibold text-accent-warning">{{ outcomes.dodged }}</div>
+                  <div class="text-xs text-light-font-muted dark:text-dark-font-muted mt-1">
+                    Dodged
+                  </div>
+                </div>
+                <div class="card p-4 text-center">
+                  <div class="text-xl font-semibold text-accent-danger">
+                    {{ outcomes.rejected }}
+                  </div>
+                  <div class="text-xs text-light-font-muted dark:text-dark-font-muted mt-1">
+                    Rejected
+                  </div>
+                </div>
+              </div>
+            </section>
+          }
+
           @if (mostWatchedItems().length > 0) {
             <section>
               <h2 class="section-title">Most Watched</h2>
@@ -279,4 +317,5 @@ export class StatsComponent {
   totalDaysWatched = this.statsService.totalDaysWatched;
   currentStreak = this.statsService.currentStreak;
   longestStreak = this.statsService.longestStreak;
+  recommendations = this.statsService.recommendations;
 }

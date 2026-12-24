@@ -41,6 +41,7 @@ const WatchHistoryEntrySchema = z.object({
   date: DateSchema,
   season: PositiveIntegerSchema.optional(),
   episode: PositiveIntegerSchema.optional(),
+  recommendedId: NonblankStringSchema.optional(),
 });
 
 const ItemStatusSchema = z.enum(['not-started', 'in-progress', 'paused', 'completed', 'dropped']);
@@ -48,6 +49,7 @@ const ItemStatusSchema = z.enum(['not-started', 'in-progress', 'paused', 'comple
 const StatusChangeSchema = z.object({
   status: ItemStatusSchema,
   date: DateSchema,
+  recommended: z.literal(true).optional(),
 });
 
 const ItemSchema = z.object({
@@ -282,6 +284,10 @@ function migrateStorageData(data: StorageEnvelope) {
 
   if (migrated.schemaVersion < 13) {
     migrated.schemaVersion = 13;
+  }
+
+  if (migrated.schemaVersion < 14) {
+    migrated.schemaVersion = 14;
   }
 
   return migrated;

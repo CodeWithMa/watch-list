@@ -6,6 +6,7 @@ import { freezeReadModel } from '../models/readonly';
 import { DEFAULT_GROUP_ID, isEpisodicType } from '../domain/item.constants';
 import { applyItemEdit, ItemEdit } from '../domain/item-edit';
 import { deferralReturnDate, isCurrentEpisode } from '../domain/availability-deferral';
+import { recommendForType } from '../domain/recommendation';
 import { recordStatusChange } from '../domain/status-history';
 import { WatchChange, recordWatchChange, revertWatchChange } from '../domain/watch-change';
 import {
@@ -65,8 +66,10 @@ export class WatchListService {
         throw new Error('The edited item no longer exists. Refresh the item list and try again.');
       }
       const current = draft.items[itemId];
+      const now = new Date();
+      const recommended = recommendForType(current.type, Object.values(draft.items), now.getTime());
       const updated = applyItemEdit(current, edit);
-      recordStatusChange(updated, current.status, new Date().toISOString());
+      recordStatusChange(updated, current.status, now.toISOString(), recommended?.id === itemId);
       if (
         current.type !== updated.type ||
         !isEpisodicType(updated.type) ||
@@ -86,11 +89,11 @@ export class WatchListService {
   }
 
   markWatched(itemId: string) {
-    return this.mutateItem(itemId, (item) => {
-      const now = new Date().toISOString();
+    return this.mutateItem(itemId, (item, date, recommendedId) => {
+      const entry = { date, ...(recommendedId && { recommendedId }) };
       if (!isEpisodicType(item.type)) {
         item.status = 'completed';
-        item.watchHistory.push({ date: now });
+        item.watchHistory.push(entry);
         return;
       }
 
@@ -99,7 +102,7 @@ export class WatchListService {
       const { progress: newProgress, completed } = advanceSeriesProgress(progress);
       item.status = completed ? 'completed' : 'in-progress';
       item.progress = newProgress;
-      item.watchHistory.push({ date: now, season: progress.season, episode: progress.episode });
+      item.watchHistory.push({ ...entry, season: progress.season, episode: progress.episode });
     });
   }
 
@@ -180,15 +183,24 @@ export class WatchListService {
     });
   }
 
-  private mutateItem(itemId: string, intent: (item: Item) => void) {
+  private mutateItem(
+    itemId: string,
+    intent: (item: Item, date: string, recommendedId?: string) => void,
+  ) {
     return this.storageService.mutate((draft) => {
-      return Object.hasOwn(draft.items, itemId)
-        ? recordWatchChange(draft.items[itemId], (item) => {
-            const previousStatus = item.status;
-            intent(item);
-            recordStatusChange(item, previousStatus, new Date().toISOString());
-          })
-        : undefined;
+      if (!Object.hasOwn(draft.items, itemId)) return undefined;
+      return recordWatchChange(draft.items[itemId], (item) => {
+        const now = new Date();
+        const date = now.toISOString();
+        const recommendedId = recommendForType(
+          item.type,
+          Object.values(draft.items),
+          now.getTime(),
+        )?.id;
+        const previousStatus = item.status;
+        intent(item, date, recommendedId);
+        recordStatusChange(item, previousStatus, date, recommendedId === itemId);
+      });
     });
   }
 
@@ -221,10 +233,6 @@ export class WatchListService {
     freezeReadModel(
       this.items().filter((i) => isEpisodicType(i.type) && i.status === 'in-progress'),
     ),
-  );
-
-  inProgressMovies = computed(() =>
-    freezeReadModel(this.items().filter((i) => i.type === 'movie' && i.status === 'in-progress')),
   );
 
   history = computed(() => {
