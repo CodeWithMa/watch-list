@@ -208,6 +208,31 @@ describe('DetailLookupComponent', () => {
     expect(root.textContent.includes('hidden because adult items')).toBe(mode === 'hide');
   });
 
+  it('reveals and conceals the posters of one adult title in blur mode', async () => {
+    const { root, click, answer, settle, buttonNames } = setup([
+      { title: 'First', isAdult: true, posterId: 'first' },
+      { title: 'Second', isAdult: true, posterId: 'second' },
+      { title: 'Regular', posterId: 'regular' },
+    ]);
+    setAdultMode('blur');
+    await click('Find missing details');
+    await answer((title) => `${title} similar`);
+    await settle();
+    const posterCounts = () =>
+      [...root.querySelectorAll('[role="group"]')].map((row) => row.querySelectorAll('img').length);
+    expect(posterCounts()).toEqual([0, 0, 2]);
+    expect(buttonNames().filter((name) => name.startsWith('Show posters'))).toEqual([
+      'Show posters for First',
+      'Show posters for Second',
+    ]);
+
+    await click('Show posters for First');
+    await settle();
+    expect(posterCounts()).toEqual([2, 0, 2]);
+    await click('Hide posters for First');
+    expect(posterCounts()).toEqual([0, 0, 2]);
+  });
+
   it('conceals the poster of an adult result for another title', async () => {
     const { root, click, answer } = setup([{ title: 'Other' }]);
     TestBed.inject(ProviderSettingsService).setIncludeAdult(true);

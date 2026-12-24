@@ -12,6 +12,8 @@ const PROVIDER_LABELS: Record<DetailCandidate['source'], string> = {
   tmdb: 'TMDB',
 };
 
+type Choice = ReturnType<DetailLookupService['choices']>[number];
+
 @Component({
   selector: 'app-detail-lookup',
   imports: [SavedPosterComponent],
@@ -111,7 +113,7 @@ const PROVIDER_LABELS: Record<DetailCandidate['source'], string> = {
             <div role="group" [attr.aria-label]="choice.item.title" class="px-4 py-3">
               <div class="flex items-start gap-3">
                 @if (choice.item.posterId; as posterId) {
-                  @if (showsPoster(choice.item)) {
+                  @if (showsPoster(choice)) {
                     <app-saved-poster
                       class="shrink-0"
                       [posterId]="posterId"
@@ -119,12 +121,28 @@ const PROVIDER_LABELS: Record<DetailCandidate['source'], string> = {
                     />
                   }
                 }
-                <p class="m-0 min-w-0 flex-1 wrap-anywhere text-light-font dark:text-dark-font">
-                  {{ choice.item.title }}
-                  <span class="text-sm text-light-font-muted dark:text-dark-font-muted">
-                    {{ typeLabels[choice.item.type] }}
-                  </span>
-                </p>
+                <div class="min-w-0 flex-1">
+                  <p class="m-0 wrap-anywhere text-light-font dark:text-dark-font">
+                    {{ choice.item.title }}
+                    <span class="text-sm text-light-font-muted dark:text-dark-font-muted">
+                      {{ typeLabels[choice.item.type] }}
+                    </span>
+                  </p>
+                  @if (hasBlurredPosters(choice)) {
+                    <button
+                      type="button"
+                      (click)="togglePosters(choice.key)"
+                      [attr.aria-label]="
+                        (revealed().has(choice.key) ? 'Hide' : 'Show') +
+                        ' posters for ' +
+                        choice.item.title
+                      "
+                      class="btn btn-sm mt-1"
+                    >
+                      {{ revealed().has(choice.key) ? 'Hide posters' : 'Show posters' }}
+                    </button>
+                  }
+                </div>
                 <button
                   type="button"
                   (click)="skip(choice.item)"
@@ -141,7 +159,7 @@ const PROVIDER_LABELS: Record<DetailCandidate['source'], string> = {
                     <div
                       class="w-14 aspect-[2/3] shrink-0 overflow-hidden rounded bg-light-bg-tertiary dark:bg-dark-bg-tertiary"
                     >
-                      @if (candidate.posterUrl && showsPoster(choice.item, candidate)) {
+                      @if (candidate.posterUrl && showsPoster(choice, candidate)) {
                         <img
                           [src]="candidate.posterUrl"
                           alt=""
@@ -201,6 +219,7 @@ export class DetailLookupComponent {
   private readonly adultMode = computed(() => this.providerSettings.settings().adultDisplayMode);
   private readonly choiceLimit = signal(CHOICES_PER_PAGE);
 
+  readonly revealed = signal<ReadonlySet<string>>(new Set());
   readonly typeLabels = ITEM_TYPE_LABELS;
   readonly choices = computed(() =>
     this.lookup.choices().filter(({ item }) => this.isListed(item)),
@@ -239,8 +258,29 @@ export class DetailLookupComponent {
     this.choiceLimit.update((limit) => limit + CHOICES_PER_PAGE);
   }
 
-  showsPoster(item: ReadonlyItem, candidate?: DetailCandidate) {
-    return this.adultMode() === 'show' || !(item.isAdult || candidate?.isAdult);
+  showsPoster(choice: Choice, candidate?: DetailCandidate) {
+    const mode = this.adultMode();
+    return (
+      mode === 'show' ||
+      !(choice.item.isAdult || candidate?.isAdult) ||
+      (mode === 'blur' && this.revealed().has(choice.key))
+    );
+  }
+
+  hasBlurredPosters({ item, candidates }: Choice) {
+    return (
+      this.adultMode() === 'blur' &&
+      ((item.isAdult && item.posterId !== undefined) ||
+        candidates.some(({ isAdult, posterUrl }) => posterUrl && (item.isAdult || isAdult)))
+    );
+  }
+
+  togglePosters(key: string) {
+    this.revealed.update((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   }
 
   describe({ year, type, source }: DetailCandidate) {
