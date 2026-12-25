@@ -89,10 +89,6 @@ export class ProviderSettingsService {
     this.save(next);
   }
 
-  getAdultDisplayMode(): AdultDisplayMode {
-    return this.normalizeAdultDisplayMode(this.enabled().adultDisplayMode);
-  }
-
   setAdultDisplayMode(mode: AdultDisplayMode): void {
     const normalized = this.normalizeAdultDisplayMode(mode);
     const next = { ...this.enabled(), adultDisplayMode: normalized };
