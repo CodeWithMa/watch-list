@@ -71,6 +71,10 @@ export class ProviderSettingsService {
     return Array.isArray(pref) ? [...pref] : [...DEFAULT_TITLE_PREFERENCE];
   }
 
+  preferredTitles(titles: Partial<Record<TitleLanguage, string>>) {
+    return this.getTitlePreference().flatMap((language) => titles[language] ?? []);
+  }
+
   setIncludeAdult(includeAdult: boolean): void {
     const next = { ...this.enabled(), includeAdult };
     this.enabled.set(next);
