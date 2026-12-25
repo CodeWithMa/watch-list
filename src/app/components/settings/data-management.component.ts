@@ -3,7 +3,8 @@ import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FilePickerFocusDirective } from '../../directives/file-picker-focus.directive';
 import { UnsupportedSchemaVersionError } from '../../domain/storage-schema';
 import { ImportExportService, ImportReport } from '../../services/import-export.service';
-import { CollectionConflictError, StorageService } from '../../services/storage.service';
+import { StorageService } from '../../services/storage.service';
+import { CollectionConflictError } from '../../services/collection-store.service';
 import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recovery.component';
 
 @Component({

@@ -129,7 +129,10 @@ export interface NormalizationResult extends NormalizationReport {
 }
 
 export class UnsupportedSchemaVersionError extends Error {
-  constructor(readonly version: number) {
+  constructor(
+    readonly version: number,
+    readonly data: unknown,
+  ) {
     super(
       `This collection uses data version ${version}, but this app supports up to ${CURRENT_SCHEMA_VERSION}. ` +
         'Open it with a newer version of Watch List. No data was changed.',
@@ -145,7 +148,7 @@ export function assertSupportedStorageVersion(data: unknown) {
     Number.isFinite(data['schemaVersion']) &&
     data['schemaVersion'] > CURRENT_SCHEMA_VERSION
   ) {
-    throw new UnsupportedSchemaVersionError(data['schemaVersion']);
+    throw new UnsupportedSchemaVersionError(data['schemaVersion'], data);
   }
 }
 

@@ -2,39 +2,22 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { StorageData } from '../models/storage.model';
 import { DeepReadonly, freezeReadModel } from '../models/readonly';
 import {
-  assertSupportedStorageVersion,
   createDefaultStorageData,
   normalizeStorageData,
   UnsupportedSchemaVersionError,
 } from '../domain/storage-schema';
-import type { NormalizationReport, NormalizationResult } from '../domain/storage-schema';
-import type { StoredImage } from './image-storage.service';
+import type { NormalizationReport } from '../domain/storage-schema';
+import { StoredImage } from '../models/stored-image.model';
 import { deleteUnavailablePosterIds } from '../domain/poster-references';
 import { imagesInvalidated } from './image-invalidation';
-import {
-  WatchListDatabase,
-  DatabaseAccessError,
-  STORAGE_STORE_NAME as STORE_NAME,
-  IMAGE_STORE_NAME,
-} from './watch-list-database.service';
+import { WatchListDatabase, DatabaseAccessError } from './watch-list-database.service';
+import { CollectionConflictError, CollectionStore, PosterChange } from './collection-store.service';
 
-const DATA_KEY = 'watch-list-data';
-const REVISION_KEY = 'watch-list-revision';
-const BACKUP_PREFIX = 'watch-list-data-backup-';
-const BACKUP_LIMIT = 10;
+type Persistence = 'unopened' | 'persistent' | 'session-only';
 
 export interface MutationResult<T> {
   value: T;
-  durability: 'persistent' | 'session-only';
-}
-
-export class CollectionConflictError extends Error {
-  constructor(
-    message = 'The collection changed in another tab or window. Refresh the collection, review the latest changes, and retry. Your changes were not saved.',
-  ) {
-    super(message);
-    this.name = 'CollectionConflictError';
-  }
+  durability: Exclude<Persistence, 'unopened'>;
 }
 
 @Injectable({
@@ -42,6 +25,7 @@ export class CollectionConflictError extends Error {
 })
 export class StorageService {
   private readonly databaseOwner = inject(WatchListDatabase);
+  private readonly store = inject(CollectionStore);
   private readonly initializationError = signal<DatabaseAccessError | null>(null);
   private readonly databaseError = computed(
     () => this.databaseOwner.getAccessErrorSignal()() ?? this.initializationError(),
@@ -55,14 +39,12 @@ export class StorageService {
   private readonly visibleSaveError = computed(() =>
     this.databaseError() ? null : this.saveError(),
   );
-  private readonly inMemorySession = signal(false);
+  private readonly persistence = signal<Persistence>('unopened');
+  private readonly inMemorySession = computed(() => this.persistence() === 'session-only');
   private readonly conflict = signal(false);
   private readonly compatibilityError = signal<UnsupportedSchemaVersionError | null>(null);
-  private unsupportedData: unknown;
-  private persistentStorage = false;
-  private lastPersistedData: StorageData | null = null;
-  private settledData: StorageData | null = null;
-  private revision: unknown = undefined;
+  private revision: unknown;
+  private sessionEdited = false;
   private readonly refreshing = signal(false);
   private importContext = Symbol();
   private initialization: Promise<void> | null = null;
@@ -76,9 +58,7 @@ export class StorageService {
       this.loading.set(true);
       this.initializationError.set(null);
       const preserveSession =
-        this.inMemorySession() &&
-        this.data() &&
-        (retryingAccess || !storageDataEqual(this.data(), this.lastPersistedData));
+        this.inMemorySession() && this.data() && (retryingAccess || this.sessionEdited);
       const initialization = preserveSession
         ? this.databaseOwner.open().then(() => undefined)
         : this.loadData();
@@ -94,8 +74,7 @@ export class StorageService {
           this.useInMemorySession();
           console.error('Storage initialization failed, falling back to in-memory session:', error);
           if (preserveSession) return;
-          const defaults = createDefaultStorageData();
-          this.publishLoadedData(defaults);
+          this.publish(createDefaultStorageData());
         })
         .finally(() => this.loading.set(false));
     }
@@ -129,92 +108,83 @@ export class StorageService {
   }
 
   mutateWithPoster<T>(intent: (draft: StorageData) => T, posterId?: string) {
+    if (!posterId) return this.enqueueMutation(intent);
+    const image = this.provisionalImages.get(posterId);
     return this.enqueueMutation(intent, {
-      posterId,
-      poster: posterId ? this.provisionalImages.get(posterId) : undefined,
+      posters: image ? { kind: 'save', image } : { kind: 'require', id: posterId },
     });
   }
 
   private async enqueueMutation<T>(
     intent: (draft: StorageData) => T,
-    {
-      posterId,
-      poster,
-      replacement,
-      images,
-    }: {
-      posterId?: string;
-      poster?: StoredImage;
-      replacement?: StorageData;
-      images?: StoredImage[];
-    } = {},
+    { posters, replacement }: { posters?: PosterChange; replacement?: StorageData } = {},
   ): Promise<MutationResult<T> & { posterCleanupSkipped?: boolean }> {
     this.assertMutationReady();
-    let removedPosters: string[] = [];
-    const mutation = this.writeQueue.then(async () => {
+    let unusedPosters: string[] = [];
+    const mutation = this.enqueue(async () => {
       if (this.conflict()) throw new CollectionConflictError();
       this.assertWritable();
       if (this.loading() || !this.data()) await this.initialize();
       this.assertWritable();
-      const previous = this.settledData ?? this.getData();
+      const previous = this.data() ?? this.getReadModel();
       const draft = cloneStorageData(replacement ?? previous);
       const value = intent(draft);
       const updated = { ...validateSaveData(draft), lastModifiedAt: new Date().toISOString() };
-      const ownedPosters = new Set(Object.values(updated.items).map((item) => item.posterId));
-      removedPosters =
-        images === undefined
-          ? [
-              ...new Set(
-                Object.values(previous.items).flatMap((item) =>
-                  item.posterId && !ownedPosters.has(item.posterId) ? [item.posterId] : [],
-                ),
-              ),
-            ]
-          : [];
-      if (posterId && !this.persistentStorage) {
-        throw new Error(
-          'Cannot save a poster while persistent storage is unavailable. Please retry.',
-        );
-      }
-      if (images?.length && !this.persistentStorage) {
-        throw new Error(
-          'Cannot import posters while persistent storage is unavailable. No data was imported.',
-        );
-      }
-      let posterCleanupSkipped = false;
-      if (this.persistentStorage) {
-        if (posterId) await this.writeDataWithPoster(updated, posterId, poster);
-        else if (images !== undefined)
-          posterCleanupSkipped = await this.writeDataWithImages(updated, images);
-        else await this.writeData(updated);
-      }
-      this.recordSuccessfulWrite(updated);
-      this.publishSettledData();
-      if (poster) {
-        if (this.provisionalImages.get(poster.id) === poster)
-          this.provisionalImages.delete(poster.id);
-        imagesInvalidated.next();
-      }
-      if (images !== undefined) imagesInvalidated.next();
+      if (posters?.kind !== 'replace-all') unusedPosters = removedPosterIds(previous, updated);
+      const posterCleanupSkipped = await this.save(updated, posters);
+      if (
+        posters?.kind === 'save' &&
+        this.provisionalImages.get(posters.image.id) === posters.image
+      )
+        this.provisionalImages.delete(posters.image.id);
+      if (posters && posters.kind !== 'require') imagesInvalidated.next();
       return {
         value,
-        durability: this.persistentStorage ? 'persistent' : 'session-only',
-        ...(posterCleanupSkipped ? { posterCleanupSkipped: true } : {}),
+        durability: this.inMemorySession() ? 'session-only' : 'persistent',
+        ...(posterCleanupSkipped ? { posterCleanupSkipped } : {}),
       } as const;
     });
-    this.writeQueue = mutation.then(
-      () => undefined,
-      (error: unknown) => this.reportSaveFailure(error),
-    );
     const result = await mutation;
-    if (removedPosters.length && this.persistentStorage) {
-      try {
-        await this.cleanupPosters(removedPosters);
-      } catch (error) {
-        console.error('Failed to remove unused poster:', error);
-      }
+    if (unusedPosters.length && !this.inMemorySession()) {
+      await this.cleanupPosters(unusedPosters).catch((error: unknown) =>
+        console.error('Failed to remove unused poster:', error),
+      );
     }
     return result;
+  }
+
+  private enqueue<T>(task: () => Promise<T>, failureMessage?: string) {
+    const result = this.writeQueue.then(task);
+    this.writeQueue = result.then(
+      () => undefined,
+      (error: unknown) => this.reportSaveFailure(error, failureMessage),
+    );
+    return result;
+  }
+
+  private async save(data: StorageData, posters?: PosterChange) {
+    if (this.inMemorySession()) {
+      assertNoPosters(posters);
+      this.publish(data);
+      this.sessionEdited = true;
+      this.saveError.set(null);
+      return false;
+    }
+    const { revision, posterCleanupSkipped } = await this.lockIfUnsupported(
+      this.store.write(data, this.revision, posters),
+    );
+    this.publish(data, revision);
+    this.saveError.set(null);
+    return posterCleanupSkipped;
+  }
+
+  private async lockIfUnsupported<T>(write: Promise<T>) {
+    try {
+      return await write;
+    } catch (error) {
+      if (error instanceof UnsupportedSchemaVersionError) this.lock(error);
+      throw error;
+    }
   }
 
   captureImportContext() {
@@ -237,7 +207,7 @@ export class StorageService {
     const omittedPosterIds = deleteUnavailablePosterIds(normalized.data.items, availableIds);
     const result = await this.enqueueMutation(() => undefined, {
       replacement: normalized.data,
-      images: images.map((image) => ({ ...image })),
+      posters: { kind: 'replace-all', images: images.map((image) => ({ ...image })) },
     });
     return {
       ...normalized,
@@ -252,25 +222,15 @@ export class StorageService {
     const cleanup = this.writeQueue.then(async () => {
       if (this.conflict()) throw new CollectionConflictError();
       this.assertWritable();
-      const owned = new Set(
-        Object.values(this.settledData?.items ?? {}).map((item) => item.posterId),
-      );
+      const owned = posterIds(this.data() ?? this.getReadModel());
       const unowned = ids.filter((id) => !owned.has(id));
-      if (!unowned.length) return;
-      await this.writeTransaction(
-        [STORE_NAME, IMAGE_STORE_NAME],
-        (transaction) => {
-          const store = transaction.objectStore(IMAGE_STORE_NAME);
-          for (const id of unowned) store.delete(id);
-        },
-        'Failed to remove unused poster',
+      if (!unowned.length || this.inMemorySession()) return;
+      this.revision = await this.lockIfUnsupported(
+        this.store.deletePosters(unowned, this.revision),
       );
       for (const id of unowned) imagesInvalidated.next(id);
     });
-    this.writeQueue = cleanup.then(
-      () => undefined,
-      () => undefined,
-    );
+    this.writeQueue = cleanup.catch(() => undefined);
     return cleanup;
   }
 
@@ -279,7 +239,7 @@ export class StorageService {
   }
 
   getInMemorySessionSignal() {
-    return this.inMemorySession.asReadonly();
+    return this.inMemorySession;
   }
 
   getConflictSignal() {
@@ -295,32 +255,21 @@ export class StorageService {
       return Promise.reject(new Error('The collection is already refreshing.'));
     this.refreshing.set(true);
     this.importContext = Symbol();
-    const refresh = this.writeQueue
-      .then(async () => {
+    return this.enqueue(async () => {
+      try {
         this.assertWritable();
-        if (!this.persistentStorage) {
+        if (this.persistence() !== 'persistent') {
           throw new Error('Session-only changes cannot be refreshed from shared storage.');
         }
-        const previousRevision = this.revision;
-        try {
-          await this.loadData(false);
-          this.assertWritable();
-          this.conflict.set(false);
-          this.saveError.set(null);
-          imagesInvalidated.next();
-        } catch (error) {
-          this.revision = previousRevision;
-          throw error;
-        }
-      })
-      .finally(() => {
+        await this.loadData(false);
+        this.assertWritable();
+        this.conflict.set(false);
+        this.saveError.set(null);
+        imagesInvalidated.next();
+      } finally {
         this.refreshing.set(false);
-      });
-    this.writeQueue = refresh.then(
-      () => undefined,
-      (error: unknown) => this.reportSaveFailure(error, 'Failed to refresh collection:'),
-    );
-    return refresh;
+      }
+    }, 'Failed to refresh collection:');
   }
 
   private assertMutationReady() {
@@ -336,8 +285,9 @@ export class StorageService {
   }
 
   getUnsupportedData() {
-    if (!this.compatibilityError()) throw new Error('No incompatible collection is loaded');
-    return structuredClone(this.unsupportedData);
+    const error = this.compatibilityError();
+    if (!error) throw new Error('No incompatible collection is loaded');
+    return structuredClone(error.data);
   }
 
   assertWritable() {
@@ -346,29 +296,13 @@ export class StorageService {
   }
 
   async getRecoveryBackups() {
-    if (!this.persistentStorage) {
-      return [];
-    }
-    const keys = await this.listBackupKeys();
-    return keys
-      .map((key) => ({
-        key,
-        timestamp: new Date(Number(key.slice(BACKUP_PREFIX.length))),
-      }))
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+    return this.persistence() === 'persistent' ? this.store.listBackups() : [];
   }
 
   async getRecoveryBackupByKey(key: string) {
-    if (!key.startsWith(BACKUP_PREFIX)) {
-      throw new Error('Invalid backup key');
-    }
-    if (!this.persistentStorage) {
-      throw new Error('Recovery backup not found');
-    }
-    const backup = await this.readRecord(key);
-    if (backup === undefined) {
-      throw new Error('Recovery backup not found');
-    }
+    const backup =
+      this.persistence() === 'persistent' ? await this.store.loadBackup(key) : undefined;
+    if (backup === undefined) throw new Error('Recovery backup not found');
     return backup;
   }
 
@@ -376,29 +310,17 @@ export class StorageService {
     return cloneStorageData(this.getReadModel());
   }
 
-  private recordSuccessfulWrite(data: StorageData) {
-    this.settledData = cloneStorageData(data);
-    if (this.persistentStorage) this.lastPersistedData = cloneStorageData(data);
-    this.saveError.set(null);
-  }
-
-  private publishSettledData() {
-    if (!this.settledData || this.compatibilityError()) return;
-    this.data.set(freezeReadModel(this.settledData));
+  private publish(data: StorageData, revision?: unknown) {
+    this.revision = revision;
+    this.data.set(freezeReadModel(data));
   }
 
   private reportSaveFailure(error: unknown, message = 'Failed to save watch-list data:') {
-    if (error instanceof CollectionConflictError && this.settledData) this.conflict.set(true);
+    if (error instanceof CollectionConflictError && this.data()) this.conflict.set(true);
     this.saveError.set(
       this.compatibilityError() ? null : error instanceof Error ? error.message : String(error),
     );
     console.error(message, error);
-  }
-
-  private publishLoadedData(data: StorageData) {
-    this.lastPersistedData = cloneStorageData(data);
-    this.settledData = cloneStorageData(data);
-    this.publishSettledData();
   }
 
   getDataSignal() {
@@ -418,290 +340,75 @@ export class StorageService {
 
   private async loadData(allowSessionFallback = true): Promise<void> {
     await this.databaseOwner.open();
-    this.persistentStorage = true;
-    this.inMemorySession.set(false);
+    this.persistence.set('persistent');
+    let data = createDefaultStorageData();
     try {
-      const stored = await this.readData();
-
-      if (stored !== undefined) {
-        let normalized: NormalizationResult;
-        let storedSnapshot: unknown;
-        try {
-          storedSnapshot = structuredClone(stored);
-          normalized = normalizeStorageData(stored);
-        } catch (error) {
-          if (error instanceof UnsupportedSchemaVersionError) {
-            this.lockUnsupportedData(storedSnapshot, error);
-            return;
-          }
-          console.error('Failed to load stored watch-list data:', error);
-          const defaults = createDefaultStorageData();
-          await this.writeInitialData(defaults, storedSnapshot, allowSessionFallback);
-          this.publishLoadedData(defaults);
-          return;
-        }
-
-        if (this.revision === undefined || !storageDataEqual(normalized.data, storedSnapshot)) {
-          await this.writeInitialData(
-            normalized.data,
-            requiresRecovery(normalized) ? storedSnapshot : undefined,
-            allowSessionFallback,
-          );
-        }
-        this.publishLoadedData(normalized.data);
+      const { raw, revision } = await this.store.load();
+      const recovered = this.recover(raw);
+      data = recovered.data;
+      if (revision !== undefined && storageDataEqual(data, raw)) {
+        this.publish(data, revision);
         return;
       }
-
-      const defaults = createDefaultStorageData();
-      await this.writeInitialData(defaults, undefined, allowSessionFallback);
-      this.publishLoadedData(defaults);
+      if (recovered.backup !== undefined) await this.store.backUp(recovered.backup);
+      this.publish(data, (await this.store.write(data, revision)).revision);
     } catch (error) {
-      if (this.compatibilityError()) return;
+      if (error instanceof UnsupportedSchemaVersionError) {
+        this.lock(error);
+        return;
+      }
       if (error instanceof CollectionConflictError) return this.loadData(allowSessionFallback);
-      if (!allowSessionFallback) throw error;
-      if (this.databaseError()) throw error;
+      if (!allowSessionFallback || this.databaseError()) throw error;
       this.useInMemorySession();
-      const defaults = createDefaultStorageData();
-      this.publishLoadedData(defaults);
+      this.publish(data);
+    }
+  }
+
+  private recover(raw: unknown): { data: StorageData; backup?: unknown } {
+    if (raw === undefined) return { data: createDefaultStorageData() };
+    try {
+      const normalized = normalizeStorageData(raw);
+      return { data: normalized.data, backup: requiresRecovery(normalized) ? raw : undefined };
+    } catch (error) {
+      if (error instanceof UnsupportedSchemaVersionError) throw error;
+      console.error('Failed to load stored watch-list data:', error);
+      return { data: createDefaultStorageData(), backup: raw };
     }
   }
 
   private useInMemorySession() {
     this.databaseOwner.close();
-    this.persistentStorage = false;
-    this.inMemorySession.set(true);
+    this.persistence.set('session-only');
   }
 
-  private async writeInitialData(data: StorageData, backup?: unknown, allowSessionFallback = true) {
-    try {
-      if (backup !== undefined) await this.backupRawData(backup);
-      await this.writeData(data);
-    } catch (error) {
-      if (
-        error instanceof UnsupportedSchemaVersionError ||
-        error instanceof CollectionConflictError ||
-        !allowSessionFallback ||
-        this.databaseError()
-      )
-        throw error;
-      this.useInMemorySession();
-    }
-  }
-
-  private lockUnsupportedData(raw: unknown, error: UnsupportedSchemaVersionError) {
-    this.unsupportedData = structuredClone(raw);
+  private lock(error: UnsupportedSchemaVersionError) {
     this.compatibilityError.set(error);
     this.data.set(null);
-  }
-
-  private async backupRawData(raw: unknown) {
-    if (!this.persistentStorage) {
-      return;
-    }
-    const key = `${BACKUP_PREFIX}${Date.now()}`;
-    const database = await this.databaseOwner.open();
-    const transaction = database.transaction(STORE_NAME, 'readwrite');
-    transaction.objectStore(STORE_NAME).put(raw, key);
-    await this.completeTransaction(transaction, 'Failed to back up corrupted data');
-    await this.pruneOldBackups();
-  }
-
-  private async pruneOldBackups() {
-    if (!this.persistentStorage) {
-      return;
-    }
-    const keys = await this.listBackupKeys();
-    if (keys.length <= BACKUP_LIMIT) {
-      return;
-    }
-    const toDelete = keys.slice(BACKUP_LIMIT);
-    const database = await this.databaseOwner.open();
-    const transaction = database.transaction(STORE_NAME, 'readwrite');
-    const store = transaction.objectStore(STORE_NAME);
-    for (const key of toDelete) {
-      store.delete(key);
-    }
-    await this.completeTransaction(transaction, 'Failed to prune old backups');
-  }
-
-  private async listBackupKeys() {
-    const database = await this.databaseOwner.open();
-    const transaction = database.transaction(STORE_NAME, 'readonly');
-    const request = transaction.objectStore(STORE_NAME).getAllKeys();
-    const allKeys = await this.promisifyRequest(request, transaction, 'Failed to list backup keys');
-    return allKeys
-      .filter((k): k is string => typeof k === 'string' && k.startsWith(BACKUP_PREFIX))
-      .sort(
-        (a, b) => Number(b.slice(BACKUP_PREFIX.length)) - Number(a.slice(BACKUP_PREFIX.length)),
-      );
-  }
-
-  private async readData() {
-    const database = await this.databaseOwner.open();
-    const transaction = database.transaction(STORE_NAME, 'readonly');
-    const store = transaction.objectStore(STORE_NAME);
-    const data = store.get(DATA_KEY) as IDBRequest<unknown>;
-    const revision = store.get(REVISION_KEY) as IDBRequest<unknown>;
-    const result = await this.promisifyRequest(data, transaction, 'Failed to read collection');
-    this.revision = revision.result;
-    return result;
-  }
-
-  private async readRecord(key: string) {
-    const database = await this.databaseOwner.open();
-    const transaction = database.transaction(STORE_NAME, 'readonly');
-    const request = transaction.objectStore(STORE_NAME).get(key) as IDBRequest<unknown>;
-    return this.promisifyRequest(request, transaction, 'IndexedDB read transaction aborted');
-  }
-
-  private writeData(data: StorageData) {
-    return this.writeTransaction(
-      [STORE_NAME],
-      (transaction) => transaction.objectStore(STORE_NAME).put(data, DATA_KEY),
-      'Failed to write to IndexedDB',
-    );
-  }
-
-  private async writeDataWithImages(data: StorageData, images: StoredImage[]) {
-    try {
-      await this.writeTransaction(
-        [STORE_NAME, IMAGE_STORE_NAME],
-        (transaction, abort) => {
-          transaction.objectStore(STORE_NAME).put(data, DATA_KEY);
-          let imageStore: IDBObjectStore;
-          try {
-            imageStore = transaction.objectStore(IMAGE_STORE_NAME);
-            const clear = imageStore.clear();
-            clear.onerror = (event) => {
-              event.preventDefault();
-              abort(new PosterStorageError(clear.error));
-            };
-          } catch (error) {
-            throw new PosterStorageError(error);
-          }
-          for (const image of images) imageStore.put(image);
-        },
-        'Failed to import watch-list data',
-      );
-      return false;
-    } catch (error) {
-      if (images.length || !(error instanceof PosterStorageError)) throw error;
-      await this.writeData(data);
-      return true;
-    }
-  }
-
-  private writeDataWithPoster(data: StorageData, posterId: string, image?: StoredImage) {
-    return this.writeTransaction(
-      [STORE_NAME, IMAGE_STORE_NAME],
-      (transaction, abort) => {
-        const store = transaction.objectStore(IMAGE_STORE_NAME);
-        if (image) {
-          store.put(image);
-          transaction.objectStore(STORE_NAME).put(data, DATA_KEY);
-        } else {
-          const request = store.get(posterId);
-          request.onsuccess = () => {
-            try {
-              if (!request.result) {
-                throw new Error(
-                  'The selected poster is no longer available. Choose it again and retry.',
-                );
-              }
-              transaction.objectStore(STORE_NAME).put(data, DATA_KEY);
-            } catch (error) {
-              abort(error);
-            }
-          };
-        }
-      },
-      'Failed to save item and poster',
-    );
-  }
-
-  private async writeTransaction(
-    stores: string[],
-    write: (transaction: IDBTransaction, abort: (error: unknown) => void) => void,
-    message: string,
-  ): Promise<void> {
-    if (!this.persistentStorage) {
-      throw new Error('Persistent storage is unavailable');
-    }
-    const database = await this.databaseOwner.open();
-    return new Promise((resolve, reject) => {
-      let transaction: IDBTransaction;
-      try {
-        transaction = database.transaction(stores, 'readwrite');
-      } catch (error) {
-        throw stores.includes(IMAGE_STORE_NAME) ? new PosterStorageError(error) : error;
-      }
-      const nextRevision = crypto.randomUUID();
-      let failure: unknown;
-      const abort = (error: unknown) => {
-        failure = error;
-        transaction.abort();
-      };
-      transaction.oncomplete = () => {
-        this.revision = nextRevision;
-        resolve();
-      };
-      transaction.onerror = () => reject(failure ?? transaction.error ?? new Error(message));
-      transaction.onabort = () => reject(failure ?? transaction.error ?? new Error(message));
-      const request = transaction.objectStore(STORE_NAME).get(DATA_KEY) as IDBRequest<unknown>;
-      const revision = transaction.objectStore(STORE_NAME).get(REVISION_KEY) as IDBRequest<unknown>;
-      revision.onsuccess = () => {
-        try {
-          this.assertWritable();
-          try {
-            assertSupportedStorageVersion(request.result);
-          } catch (error) {
-            if (error instanceof UnsupportedSchemaVersionError) {
-              this.lockUnsupportedData(request.result, error);
-            }
-            throw error;
-          }
-          if (revision.result !== this.revision) {
-            throw new CollectionConflictError();
-          }
-          write(transaction, abort);
-          transaction.objectStore(STORE_NAME).put(nextRevision, REVISION_KEY);
-        } catch (error) {
-          abort(error);
-        }
-      };
-    });
-  }
-
-  private promisifyRequest<T>(
-    request: IDBRequest<T>,
-    transaction: IDBTransaction,
-    abortMessage: string,
-  ): Promise<T> {
-    return new Promise((resolve, reject) => {
-      transaction.oncomplete = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
-      transaction.onabort = () => reject(transaction.error ?? new Error(abortMessage));
-    });
-  }
-
-  private completeTransaction(transaction: IDBTransaction, message: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error(message));
-      transaction.onabort = () => reject(transaction.error ?? new Error(message));
-    });
-  }
-}
-
-class PosterStorageError extends Error {
-  constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : 'Poster cleanup unavailable', { cause });
-    this.name = 'PosterStorageError';
   }
 }
 
 function cloneStorageData(data: DeepReadonly<StorageData>): StorageData {
   return structuredClone(data) as StorageData;
+}
+
+function posterIds(data: DeepReadonly<StorageData>) {
+  return new Set(Object.values(data.items).flatMap((item) => item.posterId ?? []));
+}
+
+function removedPosterIds(previous: DeepReadonly<StorageData>, updated: DeepReadonly<StorageData>) {
+  const owned = posterIds(updated);
+  return [...posterIds(previous)].filter((id) => !owned.has(id));
+}
+
+function assertNoPosters(posters?: PosterChange) {
+  if (posters?.kind === 'replace-all') {
+    if (posters.images.length)
+      throw new Error(
+        'Cannot import posters while persistent storage is unavailable. No data was imported.',
+      );
+  } else if (posters) {
+    throw new Error('Cannot save a poster while persistent storage is unavailable. Please retry.');
+  }
 }
 
 function validateSaveData(data: StorageData) {

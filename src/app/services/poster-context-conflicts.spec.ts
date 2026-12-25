@@ -2,7 +2,8 @@ import { Injector } from '@angular/core';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { createDefaultStorageData } from '../domain/storage-schema';
-import { CollectionConflictError, StorageService } from './storage.service';
+import { StorageService } from './storage.service';
+import { CollectionConflictError, CollectionStore } from './collection-store.service';
 import { groupsOf } from './storage.test-utils';
 import { ImageStorageService } from './image-storage.service';
 import { ImportExportService } from './import-export.service';
@@ -185,6 +186,7 @@ function createPosterContext() {
     providers: [
       StorageService,
       WatchListDatabase,
+      CollectionStore,
       ImageStorageService,
       WatchListService,
       ImportExportService,

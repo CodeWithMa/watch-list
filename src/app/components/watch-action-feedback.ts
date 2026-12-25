@@ -1,4 +1,4 @@
-import { CollectionConflictError } from '../services/storage.service';
+import { CollectionConflictError } from '../services/collection-store.service';
 
 export function watchActionFailure(error: unknown, failureMessage: string) {
   return error instanceof CollectionConflictError

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { WatchListService } from './watch-list.service';
 import { StorageService } from './storage.service';
+import { CollectionStore } from './collection-store.service';
 import { replaceCollection } from './storage.test-utils';
 import { Item } from '../models/item.model';
 import { CURRENT_SCHEMA_VERSION } from '../models/storage.model';
@@ -953,13 +954,13 @@ describe('WatchListService', () => {
       await saveData({ items: { snoozed: snoozable() } });
       const original = service.getItemById('snoozed');
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      const storage = storageService as unknown as { writeData: () => Promise<void> };
-      vi.spyOn(storage, 'writeData').mockRejectedValueOnce(new Error('Disk full'));
+      const storage = TestBed.inject(CollectionStore);
+      vi.spyOn(storage, 'write').mockRejectedValueOnce(new Error('Disk full'));
       await expect(service.snoozeOneWeek('snoozed')).rejects.toThrow('Disk full');
       expect(service.getItemById('snoozed')).toEqual(original);
       expect(recommendations.nextSeries()?.id).toBe('snoozed');
 
-      vi.spyOn(storage, 'writeData').mockRejectedValueOnce(new Error('Disk full'));
+      vi.spyOn(storage, 'write').mockRejectedValueOnce(new Error('Disk full'));
       const failed = service.snoozeOneWeek('snoozed');
       const succeeded = service.snoozeOneWeek('snoozed');
       await expect(failed).rejects.toThrow('Disk full');
