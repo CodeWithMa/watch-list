@@ -1,7 +1,8 @@
 import { Injector } from '@angular/core';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
-import { CollectionConflictError, StorageService } from './storage.service';
+import { StorageService } from './storage.service';
+import { CollectionConflictError, CollectionStore } from './collection-store.service';
 import { groupsOf, replaceCollection } from './storage.test-utils';
 import { WatchListDatabase } from './watch-list-database.service';
 import { ImportExportService } from './import-export.service';
@@ -90,6 +91,7 @@ describe('Collection context conflicts', () => {
       providers: [
         StorageService,
         WatchListDatabase,
+        CollectionStore,
         ImportExportService,
         ImageStorageService,
         ProviderSettingsService,
@@ -175,6 +177,7 @@ describe('Collection context conflicts', () => {
       providers: [
         StorageService,
         WatchListDatabase,
+        CollectionStore,
         ImportExportService,
         ImageStorageService,
         ProviderSettingsService,
@@ -210,6 +213,7 @@ describe('Collection context conflicts', () => {
       providers: [
         StorageService,
         WatchListDatabase,
+        CollectionStore,
         ImportExportService,
         ImageStorageService,
         ProviderSettingsService,
@@ -334,5 +338,7 @@ describe('Collection context conflicts', () => {
 });
 
 function createContext() {
-  return Injector.create({ providers: [StorageService, WatchListDatabase] }).get(StorageService);
+  return Injector.create({ providers: [StorageService, WatchListDatabase, CollectionStore] }).get(
+    StorageService,
+  );
 }

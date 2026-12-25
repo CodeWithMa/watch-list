@@ -1,3 +1,4 @@
+import { CollectionStore } from './collection-store.service';
 import { CURRENT_SCHEMA_VERSION, StorageData } from '../models/storage.model';
 import { StorageService } from './storage.service';
 import { replaceCollection } from './storage.test-utils';
@@ -255,6 +256,45 @@ describe('StorageService', () => {
     } finally {
       future.close();
     }
+  });
+
+  it('refuses a save already in progress when a newer tab upgrades the database', async () => {
+    const service = createStorageService();
+    await service.initialize();
+    const original = service.getData();
+    const connection = await TestBed.inject(WatchListDatabase).open();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const get = FakeIDBObjectStore.prototype.get;
+    vi.spyOn(FakeIDBObjectStore.prototype, 'get').mockImplementationOnce(function (
+      this: IDBObjectStore,
+      key,
+    ) {
+      connection.onversionchange?.(new Event('versionchange') as IDBVersionChangeEvent);
+      return get.call(this, key);
+    });
+
+    await expect(replaceCollection(service, withGroup(original, 'too-late'))).rejects.toThrow(
+      /reload/i,
+    );
+
+    const database = await openTestDatabase();
+    expect(await readRecord(database, 'watch-list-data')).toEqual(original);
+    database.close();
+  });
+
+  it('writes once when a deleted item has an empty poster id', async () => {
+    const service = createStorageService();
+    await service.initialize();
+    const data = dataWithMovie();
+    data.items.movie.posterId = '';
+    await replaceCollection(service, data);
+    const put = vi.spyOn(FakeIDBObjectStore.prototype, 'put');
+
+    await service.mutate((draft) => {
+      draft.items = {};
+    });
+
+    expect(put.mock.calls.filter(([, key]) => key === 'watch-list-revision')).toHaveLength(1);
   });
 
   it('requires an updated app instead of session defaults when a newer database exists at startup', async () => {
@@ -1018,10 +1058,9 @@ describe('StorageService', () => {
     await writeRecord(database, corruptData);
 
     const secondService = createStorageService();
-    const storage = secondService as unknown as {
-      backupRawData: (data: unknown) => Promise<void>;
-    };
-    vi.spyOn(storage, 'backupRawData').mockRejectedValue(new Error('Backup unavailable'));
+    vi.spyOn(TestBed.inject(CollectionStore), 'backUp').mockRejectedValue(
+      new Error('Backup unavailable'),
+    );
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(secondService.initialize()).resolves.toBeUndefined();
@@ -1498,11 +1537,28 @@ describe('StorageService', () => {
     },
   );
 
+  it('does not report a conflict after a save fails before writing anything', async () => {
+    const service = createStorageService();
+    await service.initialize();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(FakeIDBObjectStore.prototype, 'get').mockImplementationOnce(() => {
+      throw new Error('Read failed');
+    });
+    await expect(
+      replaceCollection(service, withGroup(service.getData(), 'failed')),
+    ).rejects.toThrow('Read failed');
+
+    await replaceCollection(service, withGroup(service.getData(), 'saved'));
+
+    expect(service.getConflictSignal()()).toBe(false);
+    expect(service.getData().groups['saved'].name).toBe('saved');
+  });
+
   it('restores the last persisted data when a save cannot be written', async () => {
     const service = createStorageService();
     await service.initialize();
     const persistedData = service.getData();
-    failNextDataWrite(service);
+    failNextDataWrite();
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(
@@ -1522,7 +1578,7 @@ describe('StorageService', () => {
   it('restores an unmodified nested snapshot when a mutated update cannot be written', async () => {
     const service = createStorageService();
     await service.initialize();
-    failNextDataWrite(service);
+    failNextDataWrite();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const changed = service.getData();
     changed.groups['ungrouped'].name = 'Renamed';
@@ -1536,7 +1592,7 @@ describe('StorageService', () => {
     const service = createStorageService();
     await service.initialize();
     const persistedData = service.getData();
-    failNextDataWrite(service);
+    failNextDataWrite();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     const failedSave = replaceCollection(service, withGroup(persistedData, 'failed'));
@@ -1826,9 +1882,8 @@ function dataWithMovie() {
   return { ...createDefaultStorageData(), items: { movie } };
 }
 
-function failNextDataWrite(service: StorageService) {
-  const internals = service as unknown as { writeData: (data: unknown) => Promise<void> };
-  vi.spyOn(internals, 'writeData').mockRejectedValueOnce(new Error('Disk full'));
+function failNextDataWrite() {
+  vi.spyOn(TestBed.inject(CollectionStore), 'write').mockRejectedValueOnce(new Error('Disk full'));
 }
 
 function openTestDatabase(): Promise<IDBDatabase> {

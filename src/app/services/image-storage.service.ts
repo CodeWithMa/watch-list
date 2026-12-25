@@ -1,14 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { imageVersion, imagesInvalidated } from './image-invalidation';
+import { StoredImage } from '../models/stored-image.model';
 import { StorageService } from './storage.service';
 import { WatchListDatabase, IMAGE_STORE_NAME as STORE_NAME } from './watch-list-database.service';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
-
-export interface StoredImage {
-  id: string;
-  blob: Blob;
-}
 
 export interface ExportedImage {
   id: string;
