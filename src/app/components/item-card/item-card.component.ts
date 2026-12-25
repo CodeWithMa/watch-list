@@ -1,6 +1,7 @@
 import { Component, input, computed, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ReadonlyItem as Item } from '../../models/item.model';
+import { RevealPosterButtonComponent } from '../reveal-poster-button/reveal-poster-button.component';
 import { TimeAgoComponent } from '../time-ago/time-ago.component';
 import { calculateProgress, getMostRecentWatchDate } from '../../utils/progress.utils';
 import { statusLineColor } from '../../utils/status.utils';
@@ -10,7 +11,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
 
 @Component({
   selector: 'app-item-card',
-  imports: [RouterLink, TimeAgoComponent],
+  imports: [RouterLink, TimeAgoComponent, RevealPosterButtonComponent],
   template: `
     <div class="card overflow-hidden">
       <div [class]="'h-1 ' + statusColorClass()"></div>
@@ -32,14 +33,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
           }
         </a>
         @if (shouldBlur()) {
-          <button
-            type="button"
-            (click)="revealed.set(true)"
-            class="absolute inset-0 flex items-center justify-center bg-black/40 text-white text-sm font-medium backdrop-blur-[2px] cursor-pointer border-0"
-            aria-label="Reveal adult poster"
-          >
-            Adult — click to reveal
-          </button>
+          <app-reveal-poster-button (reveal)="revealed.set(true)" />
         }
         @if (item().progress; as progress) {
           <span

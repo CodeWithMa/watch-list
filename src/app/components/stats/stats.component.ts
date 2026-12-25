@@ -1,7 +1,8 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StatsService } from '../../services/stats.service';
+import { yearLabel } from '../wrapped/year-label';
 import { StatsHeatmapComponent } from './stats-heatmap/stats-heatmap.component';
 import { StatsDailyActivityComponent } from './stats-daily-activity/stats-daily-activity.component';
 import { StatsViewerTypeComponent } from './stats-viewer-type/stats-viewer-type.component';
@@ -17,7 +18,14 @@ import { StatsViewerTypeComponent } from './stats-viewer-type/stats-viewer-type.
   ],
   template: `
     <div>
-      <h1 class="page-title mb-6">Stats</h1>
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="page-title">Stats</h1>
+        @if (wrapped(); as link) {
+          <a [routerLink]="['/stats/wrapped', link.year]" class="btn btn-primary">{{
+            link.label
+          }}</a>
+        }
+      </div>
 
       @if (totalItems() === 0 && history().length === 0) {
         <div class="card text-center p-12">
@@ -381,4 +389,10 @@ export class StatsComponent {
   recommendations = this.statsService.recommendations;
   watchTime = this.statsService.watchTime;
   viewerType = this.statsService.viewerType;
+  wrapped = computed(() => {
+    const years = this.statsService.wrappedYears();
+    const thisYear = new Date().getFullYear();
+    const year = years.includes(thisYear) ? thisYear : years.at(0);
+    return year === undefined ? null : { year, label: yearLabel(year) };
+  });
 }

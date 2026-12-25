@@ -1,6 +1,7 @@
 import { ReadonlyItem } from '../models/item.model';
 import { toLocalDateKey } from '../utils/date.utils';
 import { isEpisodicType } from './item.constants';
+import { isWithin } from './period';
 import { startsAfterGap, startsSitting } from './sitting';
 
 export const VIEWER_TYPE_DAYS = 90;
@@ -72,10 +73,7 @@ function collectWatches(items: readonly ReadonlyItem[], start: Date, end: Date) 
   for (const item of items) {
     const episodic = isEpisodicType(item.type);
     const history = [...item.watchHistory].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-    const inPeriod = history.filter(({ date }) => {
-      const time = Date.parse(date);
-      return time >= start.getTime() && time <= end.getTime();
-    });
+    const inPeriod = history.filter(({ date }) => isWithin({ start, end }, date));
     for (const [index, entry] of inPeriod.entries()) {
       const date = new Date(entry.date);
       watchedAt.push(date);
