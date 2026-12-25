@@ -42,10 +42,11 @@ function repeat(count: number, date: Date) {
 const details = { source: 'tmdb' as const, id: 1, runtimeMinutes: 60, genres: ['Sci-Fi'] };
 
 async function open(url: string, items: Item[], adultMode: AdultDisplayMode = 'blur') {
+  const collection = signal(items);
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),
-      { provide: WatchListService, useValue: { items: signal(items), history: signal([]) } },
+      { provide: WatchListService, useValue: { items: collection, history: signal([]) } },
       {
         provide: ImageStorageService,
         useValue: {
@@ -68,6 +69,10 @@ async function open(url: string, items: Item[], adultMode: AdultDisplayMode = 'b
     [...root.querySelectorAll('button')].find((candidate) => text(candidate) === name);
   return {
     root,
+    async change(next: Item[]) {
+      collection.set(next);
+      await harness.fixture.whenStable();
+    },
     button,
     link,
     page: () => text(root),
@@ -151,6 +156,31 @@ describe('WrappedComponent', () => {
     expect(view.position()).toBe('2 of 4');
   });
 
+  it('keeps its place when the collection changes', async () => {
+    const view = await open('/stats/wrapped/2025', [watched]);
+    const added = show('c', [new Date(2025, 0, 3)]);
+
+    await view.click('Next');
+    await view.change([watched, added]);
+    expect(view.position()).toBe('2 of 4');
+
+    await view.click('Skip to overview');
+    await view.change([watched]);
+    expect(view.reachable()).toHaveLength(4);
+    expect(view.cards()[0]).toMatch(/^Your 2025 2 2 episodes/);
+  });
+
+  it('stays on the last card when a change leaves fewer cards', async () => {
+    const view = await open('/stats/wrapped/2025', [watched]);
+    await view.click('Next');
+    await view.click('Next');
+    await view.click('Next');
+
+    await view.change([movie('m', [new Date(2025, 0, 1)])]);
+    expect(view.position()).toBe('3 of 3');
+    expect(view.reachable()).toEqual([2]);
+  });
+
   it('follows a swipe once the scrolling has stopped', async () => {
     const view = await open('/stats/wrapped/2025', [watched]);
     const scroller = view.root.querySelector('app-wrapped-card')?.parentElement;
@@ -201,12 +231,14 @@ describe('WrappedComponent', () => {
 
     expect(view.cards()).toEqual([
       expect.stringMatching(/^Your 2025 31 30 episodes and 1 movie/),
-      'You watched for about 30 hours. That is more than 1 full day. 1 watched title has no runtime.',
+      'You watched for about 30 hours. That is more than 1 full day. 1 watched title has no runtime and is not counted.',
       'Your top show Show a 30 episodes, more than any other title',
-      expect.stringMatching(/^Mostly sci-fi Sci-Fi ?30 h$/),
+      expect.stringMatching(
+        /^Mostly sci-fi 1 watched title has no runtime and is not counted. Sci-Fi ?30 h$/,
+      ),
       'Your biggest day Sunday, June 1 1 movie, Movie m',
       'Then, silence 92 days without watching anything, between February 28 and June 1',
-      'You followed 100% of the tips. The app knows you well.',
+      'You followed 100% of the recommendations. The app knows you well.',
       'It started with Show a January 1, season 2, episode 1 and it ended with Movie m June 1',
       'In 2025 you were a Nocturnal Loyalist One series at a time, and it gets your full attention. 100% between 22:00 and 05:00 · 1 series in a typical week',
     ]);
@@ -293,6 +325,24 @@ describe('WrappedComponent', () => {
       expect(view.cards()[0]).toMatch(/^Your 2025 1 1 movie/);
       expect(view.page()).not.toContain('Show x');
       expect(view.link('2024')).toBeUndefined();
+    });
+
+    it('do not count as ignored recommendations when hidden', async () => {
+      const recommended = ['a', 'x', 'x'];
+      const visible = show('a', [], {
+        watchHistory: recommended.map((recommendedId, index) => ({
+          date: new Date(2025, 0, 1 + index * 2).toISOString(),
+          recommendedId,
+        })),
+      });
+      const card = (rate: number) => expect.stringMatching(`^You followed ${rate}%`);
+
+      const hidden = await open('/stats/wrapped/2025', [visible, adult], 'hide');
+      expect(hidden.cards()).toContainEqual(card(100));
+
+      TestBed.resetTestingModule();
+      const shown = await open('/stats/wrapped/2025', [visible, adult], 'show');
+      expect(shown.cards()).toContainEqual(card(33));
     });
 
     it('count and blur only the poster until it is revealed', async () => {

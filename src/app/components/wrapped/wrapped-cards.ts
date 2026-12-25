@@ -42,6 +42,17 @@ function describeDuration(hours: number) {
   return { amount: wholeHours, unit: `${unit} That is ${fullDays}.` };
 }
 
+function describeMissingRuntimes({ missingRuntimeCount: count }: WatchTime) {
+  if (count === 0) return [];
+  return [
+    note(
+      count === 1
+        ? '1 watched title has no runtime and is not counted.'
+        : `${count} watched titles have no runtime and are not counted.`,
+    ),
+  ];
+}
+
 function describeBiggestDay({ episodes, movies, top }: YearSummary['biggestDay']) {
   const isOnlyTitle = top.count === episodes + movies;
   if (top.episodic) {
@@ -111,13 +122,7 @@ export function buildCards(summary: YearSummary) {
         lead('You watched for about'),
         big(`${duration.amount}`),
         lead(duration.unit),
-        ...(watchTime.missingRuntimeCount > 0
-          ? [
-              note(
-                `${plural(watchTime.missingRuntimeCount, 'watched title has', 'watched titles have')} no runtime.`,
-              ),
-            ]
-          : []),
+        ...describeMissingRuntimes(watchTime),
       ],
     },
     topShow && {
@@ -136,6 +141,7 @@ export function buildCards(summary: YearSummary) {
         id: 'genres' as const,
         blocks: [
           title(`Mostly ${lowerCaseWords(watchTime.topGenres[0].name)}`),
+          ...describeMissingRuntimes(watchTime),
           genres(watchTime.topGenres),
         ],
       },
@@ -158,11 +164,11 @@ export function buildCards(summary: YearSummary) {
       ],
     },
     recommendations && {
-      id: 'tips' as const,
+      id: 'recommendations' as const,
       blocks: [
         lead('You followed'),
         big(`${recommendations.hitRate}%`),
-        lead(`of the tips. ${describeHitRate(recommendations.hitRate)}`),
+        lead(`of the recommendations. ${describeHitRate(recommendations.hitRate)}`),
       ],
     },
     { id: 'first-and-latest' as const, blocks: describeFirstAndLatest(summary) },

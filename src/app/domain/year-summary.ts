@@ -120,7 +120,7 @@ export function summarizeYear(items: readonly ReadonlyItem[], year: number) {
   if (watches.length === 0) return null;
 
   const days = groupWatches(watches, ({ date }) => toLocalDateKey(date));
-  const viewerType = findViewerType(sorted, period.start, period.end);
+  const viewerType = findViewerType(sorted, period);
   return {
     year,
     ...countByKind(watches),

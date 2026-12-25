@@ -25,7 +25,7 @@ const CARD_COLORS: Record<WrappedCard['id'], string> = {
   genres: 'bg-status-paused-text-dark text-status-paused-bg-dark',
   'biggest-day': 'bg-[#e5484d] text-[#1c0304]',
   gap: 'bg-dark-hover text-dark-font',
-  tips: 'bg-accent-success text-[#02140a]',
+  recommendations: 'bg-accent-success text-[#02140a]',
   'first-and-latest': 'bg-dark-font text-light-font',
   'viewer-type': 'bg-accent-primary text-[#020b1c]',
 };
@@ -41,7 +41,7 @@ const OVERVIEW_WIDTHS: Record<WrappedCard['id'], string> = {
   genres: HALF,
   'biggest-day': THIRD,
   gap: THIRD,
-  tips: THIRD,
+  recommendations: THIRD,
   'first-and-latest': HALF,
   'viewer-type': HALF,
 };
@@ -149,9 +149,13 @@ export class WrappedComponent {
     const summary = summarizeYear(this.stats.wrappedItems(), this.year());
     return summary ? buildCards(summary) : [];
   });
-  protected readonly step = linkedSignal<WrappedCard[], number | 'overview'>({
-    source: this.cards,
+  private readonly place = linkedSignal<number, number | 'overview'>({
+    source: this.year,
     computation: () => 0,
+  });
+  protected readonly step = computed(() => {
+    const place = this.place();
+    return place === 'overview' ? place : Math.max(0, Math.min(this.cards().length - 1, place));
   });
   protected readonly isOverview = computed(() => this.step() === 'overview');
   protected readonly isLast = computed(() => this.step() === this.cards().length - 1);
@@ -162,7 +166,7 @@ export class WrappedComponent {
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.settling));
     afterRenderEffect(() => {
-      this.cards();
+      this.year();
       if (this.isOverview()) return;
       this.scroller()?.nativeElement.scrollTo({ left: 0, behavior: 'instant' });
     });
@@ -206,19 +210,19 @@ export class WrappedComponent {
   }
 
   protected showOverview() {
-    this.step.set('overview');
+    this.place.set('overview');
     this.heading().nativeElement.focus();
   }
 
   protected playAgain() {
-    this.step.set(0);
+    this.place.set(0);
     this.heading().nativeElement.focus();
   }
 
   private showCard(index: number) {
     const scroller = this.scroller()?.nativeElement;
     const hadFocus = scroller?.contains(this.document.activeElement);
-    this.step.set(index);
+    this.place.set(index);
     if (!hadFocus) return;
     afterNextRender(
       () =>

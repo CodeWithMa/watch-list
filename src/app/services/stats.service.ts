@@ -98,12 +98,21 @@ export class StatsService {
     const now = new Date();
     const start = new Date(now);
     start.setDate(start.getDate() - VIEWER_TYPE_DAYS);
-    return findViewerType(this.items(), start, now);
+    return findViewerType(this.items(), { start, end: now });
   });
 
   wrappedItems = computed(() => {
-    const hideAdult = this.providerSettings.settings().adultDisplayMode === 'hide';
-    return this.items().filter((item) => !hideAdult || !item.isAdult);
+    const items = this.items();
+    if (this.providerSettings.settings().adultDisplayMode !== 'hide') return items;
+    const hiddenIds = new Set(items.filter(({ isAdult }) => isAdult).map(({ id }) => id));
+    return items
+      .filter(({ id }) => !hiddenIds.has(id))
+      .map((item) => ({
+        ...item,
+        watchHistory: item.watchHistory.map(({ recommendedId, ...entry }) =>
+          recommendedId && !hiddenIds.has(recommendedId) ? { ...entry, recommendedId } : entry,
+        ),
+      }));
   });
 
   wrappedYears = computed(() => watchedYears(this.wrappedItems()));
