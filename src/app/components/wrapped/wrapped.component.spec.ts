@@ -263,6 +263,14 @@ describe('WrappedComponent', () => {
     expect(single.cards().at(-1)).toBe(`${only} Show a January 1, episode 1`);
   });
 
+  it('shows no episode for a title that was changed into a movie', async () => {
+    const changed = show('a', [new Date(2025, 0, 1)], { type: 'movie' });
+    const view = await open('/stats/wrapped/2025', [changed]);
+
+    expect(view.cards()[0]).toMatch(/^Your 2025 1 1 movie/);
+    expect(view.cards().at(-1)).toBe('Your only watch Show a January 1');
+  });
+
   it.each([
     ['one title', [show('a', repeat(3, new Date(2025, 2, 1)))], '3 episodes of Show a'],
     [

@@ -103,7 +103,10 @@ function findLongestGap(days: Watch[][]) {
 }
 
 function describeWatch({ item, date, season, episode }: Watch) {
-  return { title: item.title, date, season, episode };
+  const place = isEpisodicType(item.type)
+    ? { season, episode }
+    : { season: undefined, episode: undefined };
+  return { title: item.title, date, ...place };
 }
 
 export function watchedYears(items: readonly ReadonlyItem[]) {
