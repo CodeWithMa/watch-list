@@ -168,15 +168,15 @@ describe('WatchListService', () => {
       await saveData({ items: { i1: createItem({ id: 'i1', status: 'in-progress' }) } });
 
       const paused = at(10);
-      await service.markPaused('i1');
+      await service.changeStatus('i1', 'paused');
       at(11);
-      await service.markPaused('i1');
+      await service.changeStatus('i1', 'paused');
       const resumed = at(12);
-      await service.markStarted('i1');
+      await service.changeStatus('i1', 'in-progress');
       const dropped = at(13);
-      await service.markDropped('i1');
+      await service.changeStatus('i1', 'dropped');
       const completed = at(14);
-      await service.markCompleted('i1');
+      await service.changeStatus('i1', 'completed');
 
       expect(statusHistory('i1')).toEqual([
         { status: 'paused', date: paused, recommended: true },
@@ -229,7 +229,7 @@ describe('WatchListService', () => {
       const edit = buildItemEditInput(opened, { ...opened, title: 'Renamed', status: 'paused' });
 
       const paused = at(10);
-      await service.markPaused('i1');
+      await service.changeStatus('i1', 'paused');
       at(11);
       await service.updateItem('i1', edit);
 
@@ -241,9 +241,9 @@ describe('WatchListService', () => {
       await saveData({ items: { i1: createItem({ id: 'i1', status: 'in-progress' }) } });
 
       const paused = at(10);
-      const { value: first } = await service.markPaused('i1');
+      const { value: first } = await service.changeStatus('i1', 'paused');
       at(11);
-      const { value: second } = await service.markDropped('i1');
+      const { value: second } = await service.changeStatus('i1', 'dropped');
 
       await service.revertWatchChange(second!);
       expect(statusHistory('i1')).toEqual([{ status: 'paused', date: paused, recommended: true }]);
@@ -356,8 +356,8 @@ describe('WatchListService', () => {
     });
 
     const rejections = [
-      ['pausing', 'paused', () => service.markPaused('next')],
-      ['dropping', 'dropped', () => service.markDropped('next')],
+      ['pausing', 'paused', () => service.changeStatus('next', 'paused')],
+      ['dropping', 'dropped', () => service.changeStatus('next', 'dropped')],
       ['pausing in the form', 'paused', () => service.updateItem('next', { status: 'paused' })],
       ['dropping in the form', 'dropped', () => service.updateItem('next', { status: 'dropped' })],
     ] as const;
@@ -383,7 +383,7 @@ describe('WatchListService', () => {
     it('does not mark completing the recommended title', async () => {
       await saveItems(watching('quick'), watching('form', undefined, { type: 'movie' }));
 
-      await service.markCompleted('quick');
+      await service.changeStatus('quick', 'completed');
       await service.updateItem('form', { status: 'completed' });
 
       for (const id of ['quick', 'form']) {
@@ -422,7 +422,7 @@ describe('WatchListService', () => {
       await service.revertWatchChange(watched!);
       expect(service.getItemById('next')).toEqual(original);
 
-      const { value: dropped } = await service.markDropped('next');
+      const { value: dropped } = await service.changeStatus('next', 'dropped');
       expect(service.getItemById('next')?.statusHistory?.[0].recommended).toBe(true);
       await service.revertWatchChange(dropped!);
       expect(service.getItemById('next')).toEqual(original);
@@ -821,7 +821,7 @@ describe('WatchListService', () => {
         items: { i1: createItem({ id: 'i1', status: 'in-progress', isAdult: false }) },
       });
 
-      await service.markCompleted('i1');
+      await service.changeStatus('i1', 'completed');
 
       expect(storageService.getData().items['i1'].status).toBe('completed');
     });
@@ -831,7 +831,7 @@ describe('WatchListService', () => {
         items: { i1: createItem({ id: 'i1', status: 'in-progress', isAdult: false }) },
       });
 
-      await service.markDropped('i1');
+      await service.changeStatus('i1', 'dropped');
 
       expect(storageService.getData().items['i1'].status).toBe('dropped');
     });
@@ -841,7 +841,7 @@ describe('WatchListService', () => {
         items: { i1: createItem({ id: 'i1', status: 'not-started', isAdult: false }) },
       });
 
-      await service.markStarted('i1');
+      await service.changeStatus('i1', 'in-progress');
 
       expect(storageService.getData().items['i1'].status).toBe('in-progress');
     });
@@ -853,7 +853,7 @@ describe('WatchListService', () => {
         },
       });
 
-      await service.markPaused('i1');
+      await service.changeStatus('i1', 'paused');
 
       expect(storageService.getData().items['i1'].status).toBe('paused');
     });
@@ -865,7 +865,7 @@ describe('WatchListService', () => {
         },
       });
 
-      await service.markPaused('i1');
+      await service.changeStatus('i1', 'paused');
 
       expect(storageService.getData().items['i1'].status).toBe('paused');
     });
@@ -875,10 +875,10 @@ describe('WatchListService', () => {
         items: { i1: createItem({ id: 'i1', status: 'in-progress', isAdult: false }) },
       });
       const original = service.items();
-      await service.markCompleted('missing');
-      await service.markDropped('missing');
-      await service.markStarted('missing');
-      await service.markPaused('missing');
+      await service.changeStatus('missing', 'completed');
+      await service.changeStatus('missing', 'dropped');
+      await service.changeStatus('missing', 'in-progress');
+      await service.changeStatus('missing', 'paused');
       expect(service.items()).toEqual(original);
     });
   });

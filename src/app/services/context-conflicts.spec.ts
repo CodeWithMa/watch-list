@@ -1,15 +1,13 @@
-import { Injector } from '@angular/core';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from './storage.service';
-import { CollectionConflictError, CollectionStore } from './collection-store.service';
-import { groupsOf, replaceCollection } from './storage.test-utils';
+import { CollectionConflictError } from './collection-store.service';
+import { groupsOf, openTab, replaceCollection } from './storage.test-utils';
 import { WatchListDatabase } from './watch-list-database.service';
 import { ImportExportService } from './import-export.service';
 import { imagesInvalidated } from './image-invalidation';
 import { ImageStorageService } from './image-storage.service';
 import { ProviderSettingsService } from './provider-settings.service';
-import { BrowserSettingsStorage } from './browser-settings-storage.service';
 import { DiscussionSettingsService } from './discussion-settings.service';
 import { createDefaultStorageData } from '../domain/storage-schema';
 import { controlStorageWrites } from './indexeddb-write.test-utils';
@@ -87,18 +85,7 @@ describe('Collection context conflicts', () => {
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ close: vi.fn() }));
     const first = createContext();
     await first.initialize();
-    const injector = Injector.create({
-      providers: [
-        StorageService,
-        WatchListDatabase,
-        CollectionStore,
-        ImportExportService,
-        ImageStorageService,
-        ProviderSettingsService,
-        DiscussionSettingsService,
-        BrowserSettingsStorage,
-      ],
-    });
+    const injector = openTab();
     const stale = injector.get(StorageService);
     const images = injector.get(ImageStorageService);
     const preferences = injector.get(ProviderSettingsService);
@@ -173,18 +160,7 @@ describe('Collection context conflicts', () => {
   it('rejects import confirmation during refresh before delayed file preparation can outlive it', async () => {
     const first = createContext();
     await first.initialize();
-    const injector = Injector.create({
-      providers: [
-        StorageService,
-        WatchListDatabase,
-        CollectionStore,
-        ImportExportService,
-        ImageStorageService,
-        ProviderSettingsService,
-        DiscussionSettingsService,
-        BrowserSettingsStorage,
-      ],
-    });
+    const injector = openTab();
     const stale = injector.get(StorageService);
     await stale.initialize();
     await first.mutate((draft) => {
@@ -209,18 +185,7 @@ describe('Collection context conflicts', () => {
   it('invalidates an earlier import confirmation when refresh happens during file preparation', async () => {
     const first = createContext();
     await first.initialize();
-    const injector = Injector.create({
-      providers: [
-        StorageService,
-        WatchListDatabase,
-        CollectionStore,
-        ImportExportService,
-        ImageStorageService,
-        ProviderSettingsService,
-        DiscussionSettingsService,
-        BrowserSettingsStorage,
-      ],
-    });
+    const injector = openTab();
     const stale = injector.get(StorageService);
     await stale.initialize();
     let finishRead: (text: string) => void = () => undefined;
@@ -338,7 +303,5 @@ describe('Collection context conflicts', () => {
 });
 
 function createContext() {
-  return Injector.create({ providers: [StorageService, WatchListDatabase, CollectionStore] }).get(
-    StorageService,
-  );
+  return openTab().get(StorageService);
 }

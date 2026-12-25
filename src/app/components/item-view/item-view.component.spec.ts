@@ -34,10 +34,7 @@ describe('ItemViewComponent', () => {
     const watchList = {
       items: signal(items),
       markWatched: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
-      markCompleted: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
-      markStarted: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
-      markPaused: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
-      markDropped: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
+      changeStatus: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
       snoozeOneWeek: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
       removeOneWeekDelay: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
     };
@@ -126,22 +123,29 @@ describe('ItemViewComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Item not found');
   });
 
-  it('invokes matching quick actions', async () => {
-    configure([item]);
-    const fixture = TestBed.createComponent(ItemViewComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
+  it.each([
+    ['not-started', 'Start', 'in-progress'],
+    ['not-started', 'Drop', 'dropped'],
+    ['in-progress', 'Pause', 'paused'],
+    ['in-progress', 'Drop', 'dropped'],
+    ['paused', 'Resume', 'in-progress'],
+    ['paused', 'Drop', 'dropped'],
+    ['completed', 'Start', 'in-progress'],
+    ['dropped', 'Start', 'in-progress'],
+  ] as const)('%s: "%s" changes the status', async (status, label, next) => {
+    configure([{ ...item, status }]);
+    await clickButton(label);
     const service = TestBed.inject(WatchListService);
-    await fixture.componentInstance.runAction('watched');
-    await fixture.componentInstance.runAction('started');
-    await fixture.componentInstance.runAction('paused');
-    await fixture.componentInstance.runAction('dropped');
+    expect(service.changeStatus).toHaveBeenCalledExactlyOnceWith(item.id, next);
+    expect(service.markWatched).not.toHaveBeenCalled();
+  });
 
-    expect(service.markWatched).toHaveBeenCalledWith(item.id);
-    expect(service.markStarted).toHaveBeenCalledWith(item.id);
-    expect(service.markPaused).toHaveBeenCalledWith(item.id);
-    expect(service.markDropped).toHaveBeenCalledWith(item.id);
+  it.each(['not-started', 'in-progress'] as const)('%s: marks as watched', async (status) => {
+    configure([{ ...item, status }]);
+    await clickButton('Mark Watched');
+    const service = TestBed.inject(WatchListService);
+    expect(service.markWatched).toHaveBeenCalledExactlyOnceWith(item.id);
+    expect(service.changeStatus).not.toHaveBeenCalled();
   });
 
   it('shows only status-appropriate quick actions', async () => {
@@ -301,3 +305,12 @@ describe('ItemViewComponent', () => {
     expect(labels).toEqual(['Mark Watched', 'Start', 'Drop']);
   });
 });
+
+async function clickButton(label: string) {
+  const fixture = TestBed.createComponent(ItemViewComponent);
+  fixture.detectChanges();
+  [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+    .find((button) => button.textContent.trim() === label)!
+    .click();
+  await fixture.whenStable();
+}

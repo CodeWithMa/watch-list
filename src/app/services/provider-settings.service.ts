@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SuggestionSource } from '../models/item.model';
+import { SuggestionSourceSchema } from '../domain/item-schema';
 import { BrowserSettingsStorage } from './browser-settings-storage.service';
 
 const PROVIDER_SETTINGS_KEY = 'suggestionProviders';
@@ -36,8 +37,6 @@ export type ProviderSettings = Record<SuggestionSource, boolean> & {
   adultDisplayMode: AdultDisplayMode;
 };
 
-const PROVIDER_SOURCES: readonly SuggestionSource[] = ['tmdb', 'jikan', 'anilist'] as const;
-
 @Injectable({
   providedIn: 'root',
 })
@@ -53,7 +52,7 @@ export class ProviderSettingsService {
 
   getEnabledSources(): SuggestionSource[] {
     const s = this.enabled();
-    return PROVIDER_SOURCES.filter((src) => s[src]);
+    return SuggestionSourceSchema.options.filter((src) => s[src]);
   }
 
   setEnabled(source: SuggestionSource, enabled: boolean): void {

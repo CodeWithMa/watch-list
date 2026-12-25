@@ -173,23 +173,7 @@ export class WatchListService {
     });
   }
 
-  markCompleted(itemId: string) {
-    return this.changeStatus(itemId, 'completed');
-  }
-
-  markDropped(itemId: string) {
-    return this.changeStatus(itemId, 'dropped');
-  }
-
-  markStarted(itemId: string) {
-    return this.changeStatus(itemId, 'in-progress');
-  }
-
-  markPaused(itemId: string) {
-    return this.changeStatus(itemId, 'paused');
-  }
-
-  private changeStatus(itemId: string, status: ItemStatus) {
+  changeStatus(itemId: string, status: ItemStatus) {
     return this.mutateItem(itemId, (item) => {
       item.status = status;
     });

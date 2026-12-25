@@ -72,13 +72,8 @@ describe('HomeComponent', () => {
           useValue: {
             items: signal(watchItems),
             inProgressSeries: signal(inProgressSeries),
-            markStarted: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
-            markDropped: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
             markWatched: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
-            markCompleted: vi
-              .fn()
-              .mockResolvedValue({ value: undefined, durability: 'persistent' }),
-            markPaused: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
+            changeStatus: vi.fn().mockResolvedValue({ value: undefined, durability: 'persistent' }),
           },
         },
         {
@@ -90,6 +85,19 @@ describe('HomeComponent', () => {
         },
       ],
     });
+  }
+
+  async function clickButton(section: string, label: string) {
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const heading = [...root.querySelectorAll('h2')].find(
+      (element) => element.textContent.trim() === section,
+    );
+    [...heading!.parentElement!.querySelectorAll('button')]
+      .find((button) => button.textContent.trim() === label)!
+      .click();
+    await fixture.whenStable();
   }
 
   beforeEach(() => {
@@ -112,15 +120,17 @@ describe('HomeComponent', () => {
     expect(pausedContainer?.textContent).not.toContain('Backlog Series');
   });
 
-  it('resumes and drops paused items', async () => {
-    const fixture = TestBed.createComponent(HomeComponent);
-    const watchListService = TestBed.inject(WatchListService);
-
-    await fixture.componentInstance.resumePausedItem('paused-movie');
-    await fixture.componentInstance.dropPausedItem('paused-movie');
-
-    expect(watchListService.markStarted).toHaveBeenCalledWith('paused-movie');
-    expect(watchListService.markDropped).toHaveBeenCalledWith('paused-movie');
+  it.each([
+    ['Backlog', 'Add to currently watching', 'backlog-item', 'in-progress'],
+    ['Backlog', 'Drop', 'backlog-item', 'dropped'],
+    ['Paused', 'Resume', 'paused-movie', 'in-progress'],
+    ['Paused', 'Drop', 'paused-movie', 'dropped'],
+  ])('%s: "%s" changes the status', async (section, label, itemId, status) => {
+    await clickButton(section, label);
+    expect(TestBed.inject(WatchListService).changeStatus).toHaveBeenCalledExactlyOnceWith(
+      itemId,
+      status,
+    );
   });
 
   it('shows an empty state when no items are paused', async () => {
@@ -195,43 +205,31 @@ describe('HomeComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('No items paused');
   });
 
-  it('shows backlog items and handles start/drop backlog', async () => {
-    setup();
-    const fixture = TestBed.createComponent(HomeComponent);
-    const svc = TestBed.inject(WatchListService);
-    await fixture.componentInstance.startBacklogItem('backlog-item');
-    await fixture.componentInstance.dropBacklogItem('backlog-item');
-    expect(svc.markStarted).toHaveBeenCalledWith('backlog-item');
-    expect(svc.markDropped).toHaveBeenCalledWith('backlog-item');
-  });
+  describe.each([
+    ['Next Series', 'series'],
+    ['Next Movie', 'movie'],
+  ] as const)('%s', (section, type) => {
+    beforeEach(() => {
+      const next = createItem({ id: 'next', title: 'Next', type, status: 'in-progress' });
+      setup(type === 'series' ? { nextSeries: next } : { nextMovie: next });
+    });
 
-  it('markItem delegates to correct service methods', async () => {
-    setup();
-    const fixture = TestBed.createComponent(HomeComponent);
-    const svc = TestBed.inject(WatchListService);
-    const item = createItem({ id: 'x', title: 'X', status: 'in-progress', isAdult: false });
+    it('marks the title as watched', async () => {
+      await clickButton(section, 'Mark Watched');
+      const service = TestBed.inject(WatchListService);
+      expect(service.markWatched).toHaveBeenCalledExactlyOnceWith('next');
+      expect(service.changeStatus).not.toHaveBeenCalled();
+    });
 
-    await fixture.componentInstance.markItem(() => item, 'watched');
-    expect(svc.markWatched).toHaveBeenCalledWith('x');
-
-    await fixture.componentInstance.markItem(() => item, 'completed');
-    expect(svc.markCompleted).toHaveBeenCalledWith('x');
-
-    await fixture.componentInstance.markItem(() => item, 'dropped');
-    expect(svc.markDropped).toHaveBeenCalledWith('x');
-
-    await fixture.componentInstance.markItem(() => item, 'paused');
-    expect(svc.markPaused).toHaveBeenCalledWith('x');
-  });
-
-  it('markItem does nothing when getter returns null', () => {
-    setup();
-    const fixture = TestBed.createComponent(HomeComponent);
-    const svc = TestBed.inject(WatchListService);
-    fixture.componentInstance.markItem(() => null, 'watched');
-    fixture.componentInstance.markItem(() => undefined, 'completed');
-    expect(svc.markWatched).not.toHaveBeenCalled();
-    expect(svc.markCompleted).not.toHaveBeenCalled();
+    it.each([
+      ['Pause', 'paused'],
+      ['Drop', 'dropped'],
+    ])('"%s" changes the status', async (label, status) => {
+      await clickButton(section, label);
+      const service = TestBed.inject(WatchListService);
+      expect(service.changeStatus).toHaveBeenCalledExactlyOnceWith('next', status);
+      expect(service.markWatched).not.toHaveBeenCalled();
+    });
   });
 
   it('renders nextSeries and nextMovie when provided', async () => {

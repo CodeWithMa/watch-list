@@ -3,8 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from './storage.service';
-import { CollectionStore } from './collection-store.service';
-import { groupsOf } from './storage.test-utils';
+import { groupsOf, openTab } from './storage.test-utils';
 import { ImageStorageService } from './image-storage.service';
 import { WatchListService } from './watch-list.service';
 import {
@@ -109,9 +108,7 @@ describe('Committed poster ownership', () => {
   it('keeps a conflicted draft retryable without partially persisting its image', async () => {
     const { storage, images, watch } = await setup();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const injector = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    });
+    const injector = openTab();
     const peer = injector.get(StorageService);
     try {
       await peer.initialize();
@@ -218,9 +215,7 @@ describe('Committed poster ownership', () => {
     const { images, watch } = await setup();
     const posterId = await images.storeFile(image());
     const { value: first } = await watch.addItem({ ...movie, posterId });
-    const injector = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    });
+    const injector = openTab();
     const peer = injector.get(StorageService);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
@@ -266,9 +261,7 @@ describe('Committed poster ownership', () => {
       }
       return database;
     });
-    const injector = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore, WatchListService],
-    });
+    const injector = openTab();
     const removal = watch.deleteItem(first.id);
     try {
       await started;

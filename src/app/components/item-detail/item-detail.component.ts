@@ -175,7 +175,7 @@ export class ItemDetailComponent {
     const currentItem = this.itemSnapshot();
     if (!currentItem) return;
     const result = await this.mutation.run(
-      () => this.watchListService.markDropped(currentItem.id),
+      () => this.watchListService.changeStatus(currentItem.id, 'dropped'),
       'Unable to mark this item as dropped.',
     );
     if (result) this.router.navigate(['/items']);

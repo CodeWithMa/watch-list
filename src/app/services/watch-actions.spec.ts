@@ -11,13 +11,24 @@ import { controlStorageWrites } from './indexeddb-write.test-utils';
 
 const commands = [
   'markWatched',
-  'markStarted',
-  'markPaused',
-  'markCompleted',
-  'markDropped',
+  'in-progress',
+  'paused',
+  'completed',
+  'dropped',
   'snoozeOneWeek',
   'removeOneWeekDelay',
 ] as const;
+
+function run(watch: WatchListService, command: (typeof commands)[number], itemId = 'series') {
+  switch (command) {
+    case 'markWatched':
+    case 'snoozeOneWeek':
+    case 'removeOneWeekDelay':
+      return watch[command](itemId);
+    default:
+      return watch.changeStatus(itemId, command);
+  }
+}
 
 describe('Settled watch actions', () => {
   afterEach(() => {
@@ -49,14 +60,14 @@ describe('Settled watch actions', () => {
     '%s publishes and resolves only after transaction completion',
     async (command) => {
       const { storage, watch } = await setup();
-      if (command === 'markStarted') await watch.markPaused('series');
+      if (command === 'in-progress') await watch.changeStatus('series', 'paused');
       const original = watch.getItemById('series');
       let resolved = false;
       let beforeCommit: unknown;
       controlStorageWrites([], () => {
         beforeCommit = { resolved, item: watch.getItemById('series') };
       });
-      const result = await watch[command]('series').then((result) => {
+      const result = await run(watch, command).then((result) => {
         resolved = true;
         return result;
       });
@@ -64,10 +75,10 @@ describe('Settled watch actions', () => {
       expect(result).toMatchObject({ durability: 'persistent' });
       const expectedStatus = {
         markWatched: 'in-progress',
-        markStarted: 'in-progress',
-        markPaused: 'paused',
-        markCompleted: 'completed',
-        markDropped: 'dropped',
+        'in-progress': 'in-progress',
+        paused: 'paused',
+        completed: 'completed',
+        dropped: 'dropped',
         snoozeOneWeek: 'in-progress',
         removeOneWeekDelay: 'in-progress',
       }[command];
@@ -96,10 +107,10 @@ describe('Settled watch actions', () => {
       'cannot leak into a later successful %s command',
       async (next) => {
         const { storage, watch } = await setup();
-        if (command === 'markStarted') await watch.markPaused('series');
+        if (command === 'in-progress') await watch.changeStatus('series', 'paused');
         const original = watch.getItemById('series')!;
         abortWrites([false]);
-        const failed = watch[command]('series');
+        const failed = run(watch, command);
         const following =
           next === 'watched'
             ? watch.markWatched('series')
@@ -127,7 +138,7 @@ describe('Settled watch actions', () => {
     );
   });
 
-  describe.each(['markWatched', 'markPaused', 'snoozeOneWeek'] as const)(
+  describe.each(['markWatched', 'paused', 'snoozeOneWeek'] as const)(
     '%s followed by watched',
     (first) => {
       it.each([
@@ -138,10 +149,7 @@ describe('Settled watch actions', () => {
       ])('retains only successful intents (%s, %s)', async (firstSucceeds, secondSucceeds) => {
         const { storage, watch } = await setup();
         abortWrites([firstSucceeds, secondSucceeds]);
-        const results = await Promise.allSettled([
-          watch[first]('series'),
-          watch.markWatched('series'),
-        ]);
+        const results = await Promise.allSettled([run(watch, first), watch.markWatched('series')]);
         expect(results.map((result) => result.status)).toEqual([
           firstSucceeds ? 'fulfilled' : 'rejected',
           secondSucceeds ? 'fulfilled' : 'rejected',
@@ -151,7 +159,7 @@ describe('Settled watch actions', () => {
         expect(watch.getItemById('series')).toMatchObject({
           status: secondSucceeds
             ? 'in-progress'
-            : first === 'markPaused' && firstSucceeds
+            : first === 'paused' && firstSucceeds
               ? 'paused'
               : 'in-progress',
           progress: {
@@ -184,9 +192,9 @@ describe('Settled watch actions', () => {
       watch.snoozeOneWeek('series'),
       watch.markWatched('series'),
       watch.snoozeOneWeek('series'),
-      watch.markPaused('series'),
+      watch.changeStatus('series', 'paused'),
       groups.createGroup('Later'),
-      watch.markStarted('series'),
+      watch.changeStatus('series', 'in-progress'),
       watch.markWatched('series'),
       watch.markWatched('series'),
     ]);
@@ -225,7 +233,7 @@ describe('Settled watch actions', () => {
   it('treats inherited object names as missing items without changing the collection', async () => {
     const { storage, watch } = await setup();
     const original = storage.getData().items;
-    for (const command of commands) await watch[command]('toString');
+    for (const command of commands) await run(watch, command, 'toString');
     expect(storage.getData().items).toEqual(original);
   });
 
@@ -290,12 +298,12 @@ describe('Settled watch actions', () => {
       },
     });
     await Promise.all([
-      watch.markStarted('movie'),
-      watch.markPaused('movie'),
-      watch.markStarted('movie'),
+      watch.changeStatus('movie', 'in-progress'),
+      watch.changeStatus('movie', 'paused'),
+      watch.changeStatus('movie', 'in-progress'),
       watch.markWatched('movie'),
-      watch.markDropped('movie'),
-      watch.markCompleted('movie'),
+      watch.changeStatus('movie', 'dropped'),
+      watch.changeStatus('movie', 'completed'),
     ]);
     const movie = watch.getItemById('movie')!;
     expect(movie.status).toBe('completed');
@@ -306,7 +314,7 @@ describe('Settled watch actions', () => {
     await expectReload(storage);
   });
 
-  describe.each(['markWatched', 'markPaused', 'snoozeOneWeek'] as const)(
+  describe.each(['markWatched', 'paused', 'snoozeOneWeek'] as const)(
     '%s with settled item saves',
     (command) => {
       describe.each(['add', 'update', 'delete'] as const)('%s unrelated item', (itemAction) => {
@@ -340,12 +348,12 @@ describe('Settled watch actions', () => {
               controlStorageWrites([], (index) => {
                 if (index === 0) itemWrite = saveItem();
               });
-            await watch[command]('series');
+            await run(watch, command);
             if (!overlap) itemWrite = saveItem();
             expect(itemWrite).toBeDefined();
             await itemWrite;
             expect(watch.getItemById('series')).toMatchObject({
-              status: command === 'markPaused' ? 'paused' : 'in-progress',
+              status: command === 'paused' ? 'paused' : 'in-progress',
               progress: {
                 season: command === 'markWatched' ? 3 : 1,
                 episode: command === 'markWatched' ? 1 : 2,
