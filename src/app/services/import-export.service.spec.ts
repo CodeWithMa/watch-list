@@ -23,25 +23,22 @@ describe('import version compatibility', () => {
       });
       const storage = TestBed.inject(StorageService);
       await storage.initialize();
-      await storage.importDataWithImages(
-        {
-          ...createDefaultStorageData(),
-          items: {
-            movie: {
-              id: 'movie',
-              title: 'Keep this movie',
-              type: 'movie',
-              groupId: 'ungrouped',
-              status: 'not-started',
-              isAdult: false,
-              createdAt: '2026-01-01',
-              watchHistory: [],
-              posterId: 'existing-poster',
-            },
+      await replaceCollection(storage, {
+        ...createDefaultStorageData(),
+        items: {
+          movie: {
+            id: 'movie',
+            title: 'Keep this movie',
+            type: 'movie',
+            groupId: 'ungrouped',
+            status: 'not-started',
+            isAdult: false,
+            createdAt: '2026-01-01',
+            watchHistory: [],
+            posterId: 'existing-poster',
           },
         },
-        [],
-      );
+      });
       const original = storage.getData();
       const settings = TestBed.inject(ProviderSettingsService);
       settings.setEnabled('tmdb', false);
