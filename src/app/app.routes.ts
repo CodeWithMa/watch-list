@@ -47,6 +47,11 @@ export const routes: Routes = [
     loadComponent: () => import('./components/stats/stats.component').then((m) => m.StatsComponent),
   },
   {
+    path: 'stats/wrapped/:year',
+    loadComponent: () =>
+      import('./components/wrapped/wrapped.component').then((m) => m.WrappedComponent),
+  },
+  {
     path: 'settings',
     loadComponent: () =>
       import('./components/settings/settings.component').then((m) => m.SettingsComponent),

@@ -2,61 +2,21 @@ import { Injectable, inject, computed } from '@angular/core';
 import { WatchListService } from './watch-list.service';
 import { daysBetween, toLocalDateKey, toLocalDateKeyFromISO } from '../utils/date.utils';
 import { isEpisodicType } from '../domain/item.constants';
-import { mergeGenres } from '../domain/genres';
-import { startsSitting } from '../domain/sitting';
+import { summarizeRecommendations } from '../domain/recommendation-outcomes';
 import { VIEWER_TYPE_DAYS, findViewerType } from '../domain/viewer-type';
-import { ItemStatus, ReadonlyItem } from '../models/item.model';
+import { summarizeWatchTime } from '../domain/watch-time';
+import { watchedYears } from '../domain/year-summary';
+import { ItemStatus } from '../models/item.model';
+import { ProviderSettingsService } from './provider-settings.service';
 
 function emptyStatusCounts(): Record<ItemStatus, number> {
   return { 'not-started': 0, 'in-progress': 0, paused: 0, completed: 0, dropped: 0 };
 }
 
-function summarizeRecommendations(items: readonly ReadonlyItem[]) {
-  let followed = 0;
-  let dodged = 0;
-  let rejected = 0;
-  for (const item of items) {
-    for (const [index, { recommendedId }] of item.watchHistory.entries()) {
-      if (!recommendedId || !startsSitting(item.watchHistory, index)) continue;
-      if (recommendedId === item.id) followed++;
-      else if (index > 0) dodged++;
-    }
-    rejected += item.statusHistory?.filter((change) => change.recommended).length ?? 0;
-  }
-  const total = followed + dodged + rejected;
-  if (total === 0) return null;
-  return { followed, dodged, rejected, hitRate: Math.round((followed / total) * 100) };
-}
-
-const TOP_GENRE_COUNT = 5;
-
-function summarizeWatchTime(items: readonly ReadonlyItem[]) {
-  let totalMinutes = 0;
-  let missingRuntimeCount = 0;
-  const genreMinutes = new Map<string, number>();
-  for (const { watchHistory, details } of items) {
-    if (watchHistory.length === 0) continue;
-    if (!details?.runtimeMinutes) {
-      missingRuntimeCount++;
-      continue;
-    }
-    const minutes = watchHistory.length * details.runtimeMinutes;
-    totalMinutes += minutes;
-    for (const genre of mergeGenres(details.genres)) {
-      genreMinutes.set(genre, (genreMinutes.get(genre) ?? 0) + minutes);
-    }
-  }
-  if (totalMinutes === 0) return null;
-  const topGenres = [...genreMinutes]
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, TOP_GENRE_COUNT)
-    .map(([name, minutes]) => ({ name, hours: minutes / 60 }));
-  return { hours: totalMinutes / 60, missingRuntimeCount, topGenres };
-}
-
 @Injectable({ providedIn: 'root' })
 export class StatsService {
   private watchListService = inject(WatchListService);
+  private providerSettings = inject(ProviderSettingsService);
 
   items = this.watchListService.items;
   history = this.watchListService.history;
@@ -138,8 +98,24 @@ export class StatsService {
     const now = new Date();
     const start = new Date(now);
     start.setDate(start.getDate() - VIEWER_TYPE_DAYS);
-    return findViewerType(this.items(), start, now);
+    return findViewerType(this.items(), { start, end: now });
   });
+
+  wrappedItems = computed(() => {
+    const items = this.items();
+    if (this.providerSettings.settings().adultDisplayMode !== 'hide') return items;
+    const hiddenIds = new Set(items.filter(({ isAdult }) => isAdult).map(({ id }) => id));
+    return items
+      .filter(({ id }) => !hiddenIds.has(id))
+      .map((item) => ({
+        ...item,
+        watchHistory: item.watchHistory.map(({ recommendedId, ...entry }) =>
+          recommendedId && !hiddenIds.has(recommendedId) ? { ...entry, recommendedId } : entry,
+        ),
+      }));
+  });
+
+  wrappedYears = computed(() => watchedYears(this.wrappedItems()));
 
   private uniqueWatchDates = computed(() => {
     const dates = new Set<string>();

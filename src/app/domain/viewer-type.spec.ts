@@ -64,7 +64,7 @@ function seriesPerWeek(counts: number[], watchesPerWeek: number) {
 }
 
 function typeOf(items: Item[]) {
-  const result = findViewerType(items, START, END);
+  const result = findViewerType(items, { start: START, end: END });
   if (result.kind !== 'type') throw new Error('Expected enough data');
   return result;
 }
@@ -76,7 +76,7 @@ describe('findViewerType', () => {
     ['6 days', times(24, (index) => at(index % 6, 8 + Math.floor(index / 6))), 24, 6],
     ['entries outside the period', [at(0, -SECOND), START, END, at(90, SECOND)], 2, 2],
   ])('needs more data with %s', (_, dates, watches, days) => {
-    expect(findViewerType([series(dates)], START, END)).toEqual({
+    expect(findViewerType([series(dates)], { start: START, end: END })).toEqual({
       kind: 'not-enough-data',
       watches: { count: watches, needed: 20 },
       days: { count: days, needed: 7 },
@@ -86,7 +86,9 @@ describe('findViewerType', () => {
   it('needs only 20 watches on 7 days, counting every entry of a burst', () => {
     const burst = times(14, (index) => at(10, 12 + index * MINUTE));
 
-    expect(findViewerType([series([...weekdays(6), ...burst])], START, END).kind).toBe('type');
+    expect(
+      findViewerType([series([...weekdays(6), ...burst])], { start: START, end: END }).kind,
+    ).toBe('type');
   });
 
   it.each([

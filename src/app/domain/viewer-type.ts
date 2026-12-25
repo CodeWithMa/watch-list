@@ -1,6 +1,7 @@
 import { ReadonlyItem } from '../models/item.model';
 import { toLocalDateKey } from '../utils/date.utils';
 import { isEpisodicType } from './item.constants';
+import { Period, isWithin } from './period';
 import { startsAfterGap, startsSitting } from './sitting';
 
 export const VIEWER_TYPE_DAYS = 90;
@@ -62,7 +63,7 @@ function countBinges(watches: Watch[]) {
   return { binges: binges.length, sittings: sittings.length };
 }
 
-function collectWatches(items: readonly ReadonlyItem[], start: Date, end: Date) {
+function collectWatches(items: readonly ReadonlyItem[], period: Period) {
   const watches: Watch[] = [];
   const watchedAt: Date[] = [];
   const burstStarts: Date[] = [];
@@ -72,10 +73,7 @@ function collectWatches(items: readonly ReadonlyItem[], start: Date, end: Date) 
   for (const item of items) {
     const episodic = isEpisodicType(item.type);
     const history = [...item.watchHistory].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-    const inPeriod = history.filter(({ date }) => {
-      const time = Date.parse(date);
-      return time >= start.getTime() && time <= end.getTime();
-    });
+    const inPeriod = history.filter(({ date }) => isWithin(period, date));
     for (const [index, entry] of inPeriod.entries()) {
       const date = new Date(entry.date);
       watchedAt.push(date);
@@ -119,11 +117,10 @@ function findWhen(burstStarts: Date[]) {
   ]);
 }
 
-export function findViewerType(items: readonly ReadonlyItem[], start: Date, end: Date) {
+export function findViewerType(items: readonly ReadonlyItem[], period: Period) {
   const { watchedAt, burstStarts, binges, sittings, discoveries, seriesPerWeek } = collectWatches(
     items,
-    start,
-    end,
+    period,
   );
   const watches = watchedAt.length;
   const days = new Set(watchedAt.map(toLocalDateKey)).size;
