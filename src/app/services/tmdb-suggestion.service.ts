@@ -1,62 +1,84 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
+import { z } from 'zod';
 import { ItemType } from '../models/item.model';
 import { DetailCandidate, ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import { TmdbSettingsService } from './tmdb-settings.service';
 import { isEpisodicType } from '../domain/item.constants';
-import { getPosterUrl } from '../utils/tmdb-image.utils';
 import {
-  SUGGESTION_MIN_QUERY_LENGTH,
-  SUGGESTION_PER_SOURCE_LIMIT,
-} from '../domain/suggestion.constants';
-import { parseGenres, parsePositiveInteger } from '../utils/provider-details.utils';
-
-interface TmdbSearchResponse {
-  results?: unknown[];
-}
-
-interface TmdbSearchResult {
-  id?: unknown;
-  media_type?: unknown;
-  title?: unknown;
-  name?: unknown;
-  release_date?: unknown;
-  first_air_date?: unknown;
-  overview?: unknown;
-  poster_path?: unknown;
-  popularity?: unknown;
-  adult?: unknown;
-  original_title?: unknown;
-  original_name?: unknown;
-  original_language?: unknown;
-  genre_ids?: unknown;
-}
+  GenresSchema,
+  IsoDateSchema,
+  listOfValid,
+  optional,
+  PositiveIntegerSchema,
+  TextSchema,
+} from '../domain/provider-schema';
+import { SUGGESTION_PER_SOURCE_LIMIT } from '../domain/suggestion.constants';
+import { getPosterUrl } from '../utils/tmdb-image.utils';
 
 const ANIMATION_GENRE_ID = 16;
-const ANIME_LANGUAGES: unknown[] = ['ja', 'zh', 'ko'];
+const ANIME_LANGUAGES = ['ja', 'zh', 'ko'];
 
-interface TmdbDetailsResponse {
-  genres?: unknown;
-}
+const ResultSchema = z.object({
+  id: PositiveIntegerSchema,
+  media_type: optional(z.enum(['movie', 'tv'])),
+  title: optional(TextSchema),
+  original_title: optional(TextSchema),
+  release_date: optional(IsoDateSchema),
+  name: optional(TextSchema),
+  original_name: optional(TextSchema),
+  first_air_date: optional(IsoDateSchema),
+  overview: optional(z.string()),
+  poster_path: optional(z.string().transform((path) => getPosterUrl(path) ?? undefined)),
+  adult: z.boolean().catch(false),
+  original_language: optional(z.string()),
+  genre_ids: z.array(z.unknown()).catch([]),
+});
+type Result = z.infer<typeof ResultSchema>;
+type Endpoint = 'tv' | 'movie';
 
-interface TmdbTvDetailsResponse extends TmdbDetailsResponse {
-  seasons?: unknown[];
-  episode_run_time?: unknown;
-  last_episode_to_air?: unknown;
-  'season/1'?: { episodes?: unknown } | null;
-}
+const ResultsSchema = listOfValid(ResultSchema);
+const SearchResponseSchema = z.object({ results: ResultsSchema.nullish() });
+const CandidatesResponseSchema = z.object({ results: ResultsSchema });
 
-interface TmdbMovieDetailsResponse extends TmdbDetailsResponse {
-  runtime?: unknown;
-}
+const EpisodeRuntimeSchema = z
+  .object({ runtime: PositiveIntegerSchema })
+  .transform(({ runtime }) => runtime);
 
-interface TmdbTvSeason {
-  season_number?: unknown;
-  episode_count?: unknown;
-  air_date?: unknown;
-}
+const SeasonSchema = z
+  .object({
+    season_number: PositiveIntegerSchema,
+    episode_count: optional(PositiveIntegerSchema),
+    air_date: optional(IsoDateSchema),
+  })
+  .transform((season) => ({
+    seasonNumber: season.season_number,
+    totalEpisodes: season.episode_count,
+    firstEpisodeAirDate: season.air_date,
+  }));
+
+const SeriesDetailsSchema = z
+  .object({
+    seasons: listOfValid(SeasonSchema).catch([]),
+    episode_run_time: listOfValid(PositiveIntegerSchema).catch([]),
+    'season/1': z.object({ episodes: listOfValid(EpisodeRuntimeSchema) }).catch({ episodes: [] }),
+    last_episode_to_air: optional(EpisodeRuntimeSchema),
+    genres: GenresSchema,
+  })
+  .transform((series) => ({
+    seasons: series.seasons.sort((a, b) => a.seasonNumber - b.seasonNumber),
+    runtimeMinutes:
+      series.episode_run_time[0] ??
+      lowerMedian(series['season/1'].episodes) ??
+      series.last_episode_to_air,
+    genres: series.genres,
+  }));
+
+const MovieDetailsSchema = z
+  .object({ runtime: optional(PositiveIntegerSchema), genres: GenresSchema })
+  .transform(({ runtime, genres }) => ({ seasons: [], runtimeMinutes: runtime, genres }));
 
 @Injectable({
   providedIn: 'root',
@@ -67,29 +89,15 @@ export class TmdbSuggestionService {
   private readonly providerSettings = inject(ProviderSettingsService);
 
   search(query: string): Observable<Suggestion[]> {
-    const trimmedQuery = query.trim();
-    const requestOptions = this.createRequestOptions();
-
-    if (trimmedQuery.length < SUGGESTION_MIN_QUERY_LENGTH || !requestOptions) {
-      return of([]);
-    }
-
-    let params = new HttpParams()
-      .set('query', trimmedQuery)
-      .set('include_adult', String(this.providerSettings.isAdultIncluded()))
-      .set('language', 'en-US')
-      .set('page', '1');
-
-    if (requestOptions.apiKey) {
-      params = params.set('api_key', requestOptions.apiKey);
-    }
-
-    return this.http
-      .get<TmdbSearchResponse>('https://api.themoviedb.org/3/search/multi', {
-        headers: requestOptions.headers,
-        params,
-      })
-      .pipe(map((response) => this.mapResults(response.results ?? [])));
+    return this.request(
+      'search/multi',
+      { query, include_adult: this.providerSettings.isAdultIncluded(), page: 1 },
+      (response) =>
+        (SearchResponseSchema.parse(response).results ?? [])
+          .flatMap(toSuggestion)
+          .slice(0, SUGGESTION_PER_SOURCE_LIMIT),
+      [],
+    );
   }
 
   findCandidates({
@@ -101,252 +109,113 @@ export class TmdbSuggestionService {
     type: ItemType;
     includeAdult: boolean;
   }): Observable<DetailCandidate[]> {
-    const requestOptions = this.createRequestOptions();
-    if (!requestOptions) return of([]);
-
-    let params = new HttpParams()
-      .set('query', title.trim())
-      .set('include_adult', String(includeAdult))
-      .set('language', 'en-US')
-      .set('page', '1');
-    if (requestOptions.apiKey) {
-      params = params.set('api_key', requestOptions.apiKey);
-    }
-
     const endpoint = isEpisodicType(type) ? 'tv' : 'movie';
-    return this.http
-      .get<TmdbSearchResponse | null>(`https://api.themoviedb.org/3/search/${endpoint}`, {
-        headers: requestOptions.headers,
-        params,
-      })
-      .pipe(
-        map((response) => {
-          if (!Array.isArray(response?.results)) {
-            throw new Error('TMDB returned an invalid search response.');
-          }
-          return response.results
-            .map((result) => this.mapCandidate(result, endpoint))
-            .filter((candidate) => candidate !== null)
-            .filter((candidate) => includeAdult || !candidate.isAdult);
-        }),
-      );
-  }
-
-  getSeriesDetails(tmdbId: number) {
-    return this.requestDetails<TmdbTvDetailsResponse>('tv', tmdbId, (response) => ({
-      seasons: this.mapSeasons(response.seasons ?? []),
-      runtimeMinutes: this.extractEpisodeRuntime(response),
-      genres: parseGenres(response.genres),
-    }));
-  }
-
-  getMovieDetails(tmdbId: number) {
-    return this.requestDetails<TmdbMovieDetailsResponse>('movie', tmdbId, (response) => ({
-      seasons: [],
-      runtimeMinutes: parsePositiveInteger(response.runtime),
-      genres: parseGenres(response.genres),
-    }));
-  }
-
-  private requestDetails<T>(
-    endpoint: 'tv' | 'movie',
-    tmdbId: number,
-    mapDetails: (response: T) => ProviderDetails,
-  ): Observable<ProviderDetails | null> {
-    const requestOptions = this.createRequestOptions();
-
-    if (!Number.isInteger(tmdbId) || tmdbId < 1 || !requestOptions) {
-      return of(null);
-    }
-
-    let params = new HttpParams().set('language', 'en-US');
-    if (requestOptions.apiKey) {
-      params = params.set('api_key', requestOptions.apiKey);
-    }
-    if (endpoint === 'tv') {
-      params = params.set('append_to_response', 'season/1');
-    }
-
-    return this.http
-      .get<T>(`https://api.themoviedb.org/3/${endpoint}/${tmdbId}`, {
-        headers: requestOptions.headers,
-        params,
-      })
-      .pipe(map(mapDetails));
-  }
-
-  private createRequestOptions(): { headers: HttpHeaders; apiKey?: string } | null {
-    const credential = this.settings.getCredential();
-
-    if (!credential) {
-      return null;
-    }
-
-    if (credential.type === 'read-token') {
-      return {
-        headers: new HttpHeaders({
-          Authorization: `Bearer ${credential.value}`,
-          accept: 'application/json',
-        }),
-      };
-    }
-
-    return {
-      headers: new HttpHeaders({
-        accept: 'application/json',
-      }),
-      apiKey: credential.value,
-    };
-  }
-
-  private mapResults(results: unknown[]): Suggestion[] {
-    return results
-      .map((result) => this.mapResult(result))
-      .filter((suggestion) => suggestion !== null)
-      .slice(0, SUGGESTION_PER_SOURCE_LIMIT);
-  }
-
-  private mapResult(result: unknown): Suggestion | null {
-    if (!result || typeof result !== 'object') {
-      return null;
-    }
-
-    const candidate = result as TmdbSearchResult;
-    const id = parsePositiveInteger(candidate.id);
-    if (!id) {
-      return null;
-    }
-
-    if (candidate.media_type === 'movie') {
-      return this.createSuggestion(id, candidate, 'movie', candidate.title, candidate.release_date);
-    }
-
-    if (candidate.media_type === 'tv') {
-      return this.createSuggestion(
-        id,
-        candidate,
-        'series',
-        candidate.name,
-        candidate.first_air_date,
-      );
-    }
-
-    return null;
-  }
-
-  private createSuggestion(
-    id: number,
-    result: TmdbSearchResult,
-    type: Suggestion['type'],
-    title: unknown,
-    date: unknown,
-  ): Suggestion | null {
-    if (typeof title !== 'string' || !title.trim()) {
-      return null;
-    }
-
-    return {
-      id,
-      source: 'tmdb',
-      title: title.trim(),
-      type,
-      year: typeof date === 'string' && date.length >= 4 ? date.slice(0, 4) : undefined,
-      overview: typeof result.overview === 'string' ? result.overview : undefined,
-      posterUrl:
-        getPosterUrl(typeof result.poster_path === 'string' ? result.poster_path : undefined) ??
-        undefined,
-      isAdult: result.adult === true,
-    };
-  }
-
-  private mapCandidate(data: unknown, endpoint: 'tv' | 'movie'): DetailCandidate | null {
-    if (!data || typeof data !== 'object') return null;
-
-    const result = data as TmdbSearchResult;
-    const [names, date] =
-      endpoint === 'tv'
-        ? [[result.name, result.original_name], result.first_air_date]
-        : [[result.title, result.original_title], result.release_date];
-    const id = parsePositiveInteger(result.id);
-    const knownNames = names
-      .filter((name) => typeof name === 'string')
-      .map((name) => name.trim())
-      .filter((name) => name.length > 0);
-    if (!id || !knownNames.length) return null;
-
-    const startDate =
-      typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
-    return {
-      source: 'tmdb',
-      id,
-      names: knownNames,
-      type: endpoint === 'tv' ? 'series' : 'movie',
-      year: startDate ? Number(startDate.slice(0, 4)) : undefined,
-      startDate,
-      posterUrl:
-        getPosterUrl(typeof result.poster_path === 'string' ? result.poster_path : undefined) ??
-        undefined,
-      isAdult: result.adult === true,
-      isAnime:
-        Array.isArray(result.genre_ids) &&
-        result.genre_ids.includes(ANIMATION_GENRE_ID) &&
-        ANIME_LANGUAGES.includes(result.original_language),
-    };
-  }
-
-  private extractEpisodeRuntime(response: TmdbTvDetailsResponse) {
-    const [typicalRuntime] = this.knownRuntimes(response.episode_run_time);
-    const seasonRuntimes = this.knownRuntimes(response['season/1']?.episodes).sort((a, b) => a - b);
-    const [lastRuntime] = this.knownRuntimes([response.last_episode_to_air]);
-    return (
-      typicalRuntime ??
-      seasonRuntimes.at(Math.floor((seasonRuntimes.length - 1) / 2)) ??
-      lastRuntime
+    return this.request(
+      `search/${endpoint}`,
+      { query: title.trim(), include_adult: includeAdult, page: 1 },
+      (response) =>
+        CandidatesResponseSchema.parse(response)
+          .results.filter(({ adult }) => includeAdult || !adult)
+          .flatMap((result) => toCandidate(result, endpoint)),
+      [],
     );
   }
 
-  private knownRuntimes(values: unknown) {
-    if (!Array.isArray(values)) return [];
-    return values
-      .map((value: unknown) =>
-        parsePositiveInteger(
-          value && typeof value === 'object' && 'runtime' in value ? value.runtime : value,
-        ),
-      )
-      .filter((runtime) => runtime !== undefined);
+  getSeriesDetails(tmdbId: number): Observable<ProviderDetails | null> {
+    return this.request(
+      `tv/${tmdbId}`,
+      { append_to_response: 'season/1' },
+      (response) => SeriesDetailsSchema.safeParse(response).data ?? null,
+      null,
+    );
   }
 
-  private mapSeasons(seasons: unknown[]) {
-    return seasons
-      .map((season) => this.mapSeason(season))
-      .filter((season) => season !== null)
-      .sort((a, b) => a.seasonNumber - b.seasonNumber);
+  getMovieDetails(tmdbId: number): Observable<ProviderDetails | null> {
+    return this.request(
+      `movie/${tmdbId}`,
+      {},
+      (response) => MovieDetailsSchema.safeParse(response).data ?? null,
+      null,
+    );
   }
 
-  private mapSeason(season: unknown) {
-    if (!season || typeof season !== 'object') {
-      return null;
-    }
+  private request<T>(
+    path: string,
+    params: Record<string, string | number | boolean>,
+    parse: (response: unknown) => T,
+    withoutCredential: T,
+  ): Observable<T> {
+    const credential = this.settings.getCredential();
+    if (!credential) return of(withoutCredential);
 
-    const candidate = season as TmdbTvSeason;
-    if (
-      typeof candidate.season_number !== 'number' ||
-      candidate.season_number < 1 ||
-      !Number.isInteger(candidate.season_number)
-    ) {
-      return null;
-    }
-
-    return {
-      seasonNumber: candidate.season_number,
-      totalEpisodes:
-        typeof candidate.episode_count === 'number' && candidate.episode_count >= 1
-          ? candidate.episode_count
-          : undefined,
-      firstEpisodeAirDate:
-        typeof candidate.air_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(candidate.air_date)
-          ? candidate.air_date
-          : undefined,
-    };
+    const { type, value } = credential;
+    return this.http
+      .get<unknown>(`https://api.themoviedb.org/3/${path}`, {
+        headers: {
+          accept: 'application/json',
+          ...(type === 'read-token' && { Authorization: `Bearer ${value}` }),
+        },
+        params: { ...params, language: 'en-US', ...(type === 'api-key' && { api_key: value }) },
+      })
+      .pipe(map(parse));
   }
+}
+
+function readTitle(result: Result, endpoint: Endpoint) {
+  return endpoint === 'tv'
+    ? ({
+        type: 'series',
+        title: result.name,
+        originalTitle: result.original_name,
+        date: result.first_air_date,
+      } as const)
+    : ({
+        type: 'movie',
+        title: result.title,
+        originalTitle: result.original_title,
+        date: result.release_date,
+      } as const);
+}
+
+function toSuggestion(result: Result): Suggestion[] {
+  if (!result.media_type) return [];
+  const { type, title, date } = readTitle(result, result.media_type);
+  if (!title) return [];
+  return [
+    {
+      id: result.id,
+      source: 'tmdb',
+      title,
+      type,
+      year: date?.slice(0, 4),
+      overview: result.overview,
+      posterUrl: result.poster_path,
+      isAdult: result.adult,
+    },
+  ];
+}
+
+function toCandidate(result: Result, endpoint: Endpoint): DetailCandidate[] {
+  const { type, title, originalTitle, date } = readTitle(result, endpoint);
+  const names = [title, originalTitle].filter((name) => name !== undefined);
+  if (!names.length) return [];
+  return [
+    {
+      source: 'tmdb',
+      id: result.id,
+      names,
+      type,
+      year: date ? Number(date.slice(0, 4)) : undefined,
+      startDate: date,
+      posterUrl: result.poster_path,
+      isAdult: result.adult,
+      isAnime:
+        result.genre_ids.includes(ANIMATION_GENRE_ID) &&
+        ANIME_LANGUAGES.includes(result.original_language ?? ''),
+    },
+  ];
+}
+
+function lowerMedian(values: number[]) {
+  return values.sort((a, b) => a - b).at(Math.floor((values.length - 1) / 2));
 }

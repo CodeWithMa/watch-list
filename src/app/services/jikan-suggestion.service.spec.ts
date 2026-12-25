@@ -212,27 +212,6 @@ describe('JikanSuggestionService', () => {
     expect(fetchDetails({ genres: 'Action' })).toEqual({ seasons: [], genres: [] });
   });
 
-  it('returns no suggestions for short queries and invalid ids', () => {
-    const service = TestBed.inject(JikanSuggestionService);
-    const http = TestBed.inject(HttpTestingController);
-    let results: unknown;
-
-    service.search('b').subscribe((suggestions) => {
-      results = suggestions;
-    });
-    service.getAnimeDetails(0).subscribe((details) => {
-      expect(details).toBeNull();
-    });
-    service.getAnimeDetails(1.5).subscribe((details) => {
-      expect(details).toBeNull();
-    });
-
-    expect(results).toEqual([]);
-    http.expectNone('https://api.jikan.moe/v4/anime');
-    http.expectNone('https://api.jikan.moe/v4/anime/0');
-    http.verify();
-  });
-
   it('propagates HTTP errors to callers', () => {
     const service = TestBed.inject(JikanSuggestionService);
     const http = TestBed.inject(HttpTestingController);

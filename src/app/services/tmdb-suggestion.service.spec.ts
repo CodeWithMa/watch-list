@@ -277,7 +277,7 @@ describe('TmdbSuggestionService', () => {
     },
   );
 
-  it('returns no suggestions without credentials or searchable query', () => {
+  it('returns no suggestions without credentials', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -299,7 +299,6 @@ describe('TmdbSuggestionService', () => {
     service.search('breaking').subscribe((suggestions) => {
       results = suggestions;
     });
-    service.search('b').subscribe();
     service.getSeriesDetails(1396).subscribe((details) => {
       expect(details).toBeNull();
     });

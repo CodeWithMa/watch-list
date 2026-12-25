@@ -1,57 +1,52 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { map, Observable, of } from 'rxjs';
+import { map, Observable } from 'rxjs';
+import { z } from 'zod';
 import { ProviderDetails, Suggestion } from '../models/suggestion.model';
-import { ItemType } from '../models/item.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import {
-  SUGGESTION_MIN_QUERY_LENGTH,
-  SUGGESTION_PER_SOURCE_LIMIT,
-} from '../domain/suggestion.constants';
-import { parseGenres, parsePositiveInteger } from '../utils/provider-details.utils';
+  firstSeason,
+  GenresSchema,
+  itemTypeSchema,
+  listOfValid,
+  optional,
+  PositiveIntegerSchema,
+  TextSchema,
+} from '../domain/provider-schema';
+import { SUGGESTION_PER_SOURCE_LIMIT } from '../domain/suggestion.constants';
 
-interface JikanSearchResponse {
-  data?: unknown[];
-}
+const JIKAN_URL = 'https://api.jikan.moe/v4/anime';
 
-interface JikanAnime {
-  mal_id?: unknown;
-  title?: unknown;
-  title_english?: unknown;
-  title_japanese?: unknown;
-  type?: unknown;
-  episodes?: unknown;
-  duration?: unknown;
-  genres?: unknown;
-  aired?: unknown;
-  images?: unknown;
-  synopsis?: unknown;
-  rating?: unknown;
-}
+const DetailsSchema = z.object({
+  episodes: optional(PositiveIntegerSchema),
+  duration: optional(z.string().transform(toMinutes).pipe(PositiveIntegerSchema)),
+  genres: GenresSchema,
+  aired: optional(
+    z
+      .object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}/) })
+      .transform(({ from }) => from.slice(0, 10)),
+  ),
+});
 
-interface JikanAired {
-  from?: unknown;
-}
+const AnimeSchema = DetailsSchema.extend({
+  mal_id: PositiveIntegerSchema,
+  title: optional(TextSchema),
+  title_english: optional(TextSchema),
+  title_japanese: optional(TextSchema),
+  type: itemTypeSchema({ TV: 'series', Movie: 'movie', OVA: 'ova', ONA: 'ona' }),
+  images: optional(
+    z
+      .object({
+        jpg: z.object({ large_image_url: optional(TextSchema), image_url: optional(TextSchema) }),
+      })
+      .transform(({ jpg }) => jpg.large_image_url ?? jpg.image_url),
+  ),
+  synopsis: optional(z.string()),
+  rating: optional(TextSchema),
+});
 
-interface JikanImages {
-  jpg?: unknown;
-}
-
-interface JikanJpg {
-  large_image_url?: unknown;
-  image_url?: unknown;
-}
-
-interface JikanDetailsResponse {
-  data?: unknown;
-}
-
-const JIKAN_TYPE_MAP: Record<string, ItemType> = {
-  TV: 'series',
-  Movie: 'movie',
-  OVA: 'ova',
-  ONA: 'ona',
-};
+const SearchResponseSchema = z.object({ data: listOfValid(AnimeSchema).nullish() });
+const DetailsResponseSchema = z.object({ data: DetailsSchema });
 
 @Injectable({
   providedIn: 'root',
@@ -61,169 +56,63 @@ export class JikanSuggestionService {
   private readonly providerSettings = inject(ProviderSettingsService);
 
   search(query: string): Observable<Suggestion[]> {
-    const trimmedQuery = query.trim();
-    if (trimmedQuery.length < SUGGESTION_MIN_QUERY_LENGTH) {
-      return of([]);
-    }
-
-    const params = new HttpParams()
-      .set('q', trimmedQuery)
-      .set('limit', String(SUGGESTION_PER_SOURCE_LIMIT))
-      .set('sfw', this.providerSettings.isAdultIncluded() ? 'false' : 'true')
-      .set('order_by', 'popularity')
-      .set('sort', 'asc');
-
+    const params = {
+      q: query,
+      limit: SUGGESTION_PER_SOURCE_LIMIT,
+      sfw: !this.providerSettings.isAdultIncluded(),
+      order_by: 'popularity',
+      sort: 'asc',
+    };
     return this.http
-      .get<JikanSearchResponse>('https://api.jikan.moe/v4/anime', { params })
-      .pipe(map((response) => this.mapResults(response.data ?? [])));
+      .get<unknown>(JIKAN_URL, { params })
+      .pipe(
+        map((response) =>
+          (SearchResponseSchema.parse(response).data ?? [])
+            .flatMap((anime) => this.toSuggestion(anime))
+            .slice(0, SUGGESTION_PER_SOURCE_LIMIT),
+        ),
+      );
   }
 
   getAnimeDetails(malId: number): Observable<ProviderDetails | null> {
-    if (!Number.isInteger(malId) || malId < 1) {
-      return of(null);
-    }
-
-    return this.http
-      .get<JikanDetailsResponse>(`https://api.jikan.moe/v4/anime/${malId}`)
-      .pipe(map((response) => this.mapDetails(response.data)));
+    return this.http.get<unknown>(`${JIKAN_URL}/${malId}`).pipe(
+      map((response) => {
+        const parsed = DetailsResponseSchema.safeParse(response);
+        if (!parsed.success) return null;
+        const { episodes, duration, genres, aired } = parsed.data.data;
+        return {
+          seasons: firstSeason({ totalEpisodes: episodes, firstEpisodeAirDate: aired }),
+          runtimeMinutes: duration,
+          genres,
+        };
+      }),
+    );
   }
 
-  private mapResults(results: unknown[]): Suggestion[] {
-    return results
-      .map((result) => this.mapResult(result))
-      .filter((s) => s !== null)
-      .slice(0, SUGGESTION_PER_SOURCE_LIMIT);
+  private toSuggestion(anime: z.infer<typeof AnimeSchema>): Suggestion[] {
+    const [title] = this.providerSettings.preferredTitles({
+      romaji: anime.title,
+      english: anime.title_english,
+      native: anime.title_japanese,
+    });
+    if (!title) return [];
+    return [
+      {
+        id: anime.mal_id,
+        source: 'jikan',
+        title,
+        type: anime.type,
+        year: anime.aired?.slice(0, 4),
+        overview: anime.synopsis,
+        posterUrl: anime.images,
+        isAdult: anime.rating?.startsWith('Rx') ?? false,
+      },
+    ];
   }
+}
 
-  private mapResult(result: unknown): Suggestion | null {
-    if (!result || typeof result !== 'object') {
-      return null;
-    }
-
-    const candidate = result as JikanAnime;
-    const id = parsePositiveInteger(candidate.mal_id);
-    if (!id) {
-      return null;
-    }
-
-    const type = this.mapType(candidate.type);
-    if (!type) {
-      return null;
-    }
-
-    const title = this.resolveTitle(candidate);
-    if (!title) {
-      return null;
-    }
-
-    return {
-      id,
-      source: 'jikan',
-      title,
-      type,
-      year: this.extractYear(candidate.aired),
-      overview: typeof candidate.synopsis === 'string' ? candidate.synopsis : undefined,
-      posterUrl: this.extractImageUrl(candidate.images),
-      isAdult: typeof candidate.rating === 'string' && candidate.rating.trim().startsWith('Rx'),
-    };
-  }
-
-  private mapDetails(data: unknown): ProviderDetails | null {
-    if (!data || typeof data !== 'object') {
-      return null;
-    }
-
-    const candidate = data as JikanAnime;
-    const season = this.buildSeason(candidate);
-    return {
-      seasons: season ? [season] : [],
-      runtimeMinutes: this.parseDuration(candidate.duration),
-      genres: parseGenres(candidate.genres),
-    };
-  }
-
-  private buildSeason(candidate: JikanAnime) {
-    const totalEpisodes =
-      typeof candidate.episodes === 'number' && candidate.episodes >= 1
-        ? candidate.episodes
-        : undefined;
-
-    const firstEpisodeAirDate = this.extractDate(candidate.aired);
-
-    if (totalEpisodes === undefined && !firstEpisodeAirDate) {
-      return null;
-    }
-
-    return {
-      seasonNumber: 1,
-      totalEpisodes,
-      firstEpisodeAirDate,
-    };
-  }
-
-  private parseDuration(duration: unknown) {
-    if (typeof duration !== 'string') {
-      return undefined;
-    }
-    const [, hours = 0, minutes = 0] =
-      /^(?:(\d+) hr\b)?\s*(?:(\d+) min\b)?/.exec(duration.trim()) ?? [];
-    return parsePositiveInteger(Number(hours) * 60 + Number(minutes));
-  }
-
-  private mapType(rawType: unknown): ItemType | null {
-    if (typeof rawType !== 'string') {
-      return null;
-    }
-    return JIKAN_TYPE_MAP[rawType] ?? null;
-  }
-
-  private resolveTitle(candidate: JikanAnime): string | null {
-    const titles = {
-      romaji: candidate.title,
-      english: candidate.title_english,
-      native: candidate.title_japanese,
-    };
-    for (const lang of this.providerSettings.getTitlePreference()) {
-      const value = titles[lang];
-      if (typeof value === 'string' && value.trim()) {
-        return value.trim();
-      }
-    }
-    return null;
-  }
-
-  private extractYear(aired: unknown): string | undefined {
-    const date = this.extractDate(aired);
-    return date ? date.slice(0, 4) : undefined;
-  }
-
-  private extractDate(aired: unknown): string | undefined {
-    if (!aired || typeof aired !== 'object') {
-      return undefined;
-    }
-    const candidate = aired as JikanAired;
-    if (typeof candidate.from !== 'string') {
-      return undefined;
-    }
-    const match = candidate.from.match(/^(\d{4}-\d{2}-\d{2})/);
-    return match ? match[1] : undefined;
-  }
-
-  private extractImageUrl(images: unknown): string | undefined {
-    if (!images || typeof images !== 'object') {
-      return undefined;
-    }
-    const candidate = images as JikanImages;
-    if (!candidate.jpg || typeof candidate.jpg !== 'object') {
-      return undefined;
-    }
-    const jpg = candidate.jpg as JikanJpg;
-    if (typeof jpg.large_image_url === 'string' && jpg.large_image_url.trim()) {
-      return jpg.large_image_url.trim();
-    }
-    if (typeof jpg.image_url === 'string' && jpg.image_url.trim()) {
-      return jpg.image_url.trim();
-    }
-    return undefined;
-  }
+function toMinutes(duration: string) {
+  const [, hours = 0, minutes = 0] =
+    /^(?:(\d+) hr\b)?\s*(?:(\d+) min\b)?/.exec(duration.trim()) ?? [];
+  return Number(hours) * 60 + Number(minutes);
 }
