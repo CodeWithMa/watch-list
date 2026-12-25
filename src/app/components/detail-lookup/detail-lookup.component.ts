@@ -176,6 +176,13 @@ type Choice = ReturnType<DetailLookupService['choices']>[number];
                         <p class="m-0 text-light-font-secondary dark:text-dark-font-secondary">
                           {{ describe(candidate) }}
                         </p>
+                        @if (candidate.samePoster) {
+                          <span
+                            class="text-xs bg-accent-primary/10 text-accent-primary px-2 py-0.5 rounded-full font-medium"
+                          >
+                            Same poster
+                          </span>
+                        }
                       </div>
                       <button
                         type="button"
@@ -187,7 +194,8 @@ type Choice = ReturnType<DetailLookupService['choices']>[number];
                           ': ' +
                           candidate.names[0] +
                           ', ' +
-                          describe(candidate)
+                          describe(candidate) +
+                          (candidate.samePoster ? ', Same poster' : '')
                         "
                         class="btn btn-sm shrink-0"
                       >

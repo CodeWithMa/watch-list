@@ -162,7 +162,7 @@ export class ImageStorageService {
     }
   }
 
-  private async get(id: string): Promise<StoredImage | undefined> {
+  async get(id: string): Promise<StoredImage | undefined> {
     const provisional = this.storageService.getProvisionalImage(id);
     if (provisional) return provisional;
     const db = await this.databaseOwner.open();

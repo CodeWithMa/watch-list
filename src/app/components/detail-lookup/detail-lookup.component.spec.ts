@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { Item, ItemDetails, ReadonlyItem } from '../../models/item.model';
 import { DetailLookupService } from '../../services/detail-lookup.service';
@@ -10,6 +11,7 @@ import {
   ProviderSettingsService,
 } from '../../services/provider-settings.service';
 import { ImageStorageService } from '../../services/image-storage.service';
+import { PosterComparisonService } from '../../services/poster-comparison.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { DetailLookupComponent } from './detail-lookup.component';
 
@@ -177,6 +179,27 @@ describe('DetailLookupComponent', () => {
     expect(sources).toEqual([
       ['blob:mine', 'Your saved poster for One Pice'],
       [POSTER_URL, ''],
+    ]);
+  });
+
+  it('names a result with the saved poster, also while adult posters are blurred', async () => {
+    const { root, click, answer, buttonNames } = setup([
+      { title: 'One Pice', isAdult: true, posterId: 'mine' },
+      { title: 'Other' },
+    ]);
+    setAdultMode('blur');
+    vi.spyOn(TestBed.inject(PosterComparisonService), 'findSamePoster').mockImplementation(
+      (_, candidates) => of(candidates),
+    );
+    await click('Find missing details');
+    await answer((title) => `${title} similar`);
+    const [same, other] = root.querySelectorAll('[role="group"]');
+    expect(same.querySelector('img')).toBeNull();
+    expect(same.textContent).toContain('Same poster');
+    expect(other.textContent).not.toContain('Same poster');
+    expect(buttonNames().filter((name) => name.startsWith('Use this'))).toEqual([
+      'Use this for One Pice: One Pice similar, 1999 · Series · AniList, Same poster',
+      'Use this for Other: Other similar, 1999 · Series · AniList',
     ]);
   });
 
