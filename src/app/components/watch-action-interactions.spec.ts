@@ -3,6 +3,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from '../services/storage.service';
+import { replaceCollection } from '../services/storage.test-utils';
 import { HomeComponent } from './home/home.component';
 import { ItemViewComponent } from './item-view/item-view.component';
 import { of } from 'rxjs';
@@ -197,7 +198,7 @@ async function setup({
   });
   const storage = TestBed.inject(StorageService);
   await storage.initialize();
-  await storage.replaceData({
+  await replaceCollection(storage, {
     ...storage.getData(),
     items: {
       series: {

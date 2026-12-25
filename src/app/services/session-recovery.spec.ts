@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from './storage.service';
+import { groupsOf } from './storage.test-utils';
 import { ImportExportService } from './import-export.service';
 import { ImageStorageService } from './image-storage.service';
 import { WatchListDatabase } from './watch-list-database.service';
@@ -185,10 +186,10 @@ describe('session metadata recovery', () => {
       durability: 'persistent',
       posters: { included: 0, omittedIds: ['lost'], unavailable: true },
     });
-    expect(storage.getGroups()[0].name).toBe('Recovered without posters');
+    expect(groupsOf(storage)[0].name).toBe('Recovered without posters');
     const reloaded = TestBed.runInInjectionContext(() => new StorageService());
     await reloaded.initialize();
-    expect(reloaded.getGroups()[0].name).toBe('Recovered without posters');
+    expect(groupsOf(reloaded)[0].name).toBe('Recovered without posters');
   });
 
   it.each(['none', 'synchronous', 'request'])(
@@ -221,7 +222,7 @@ describe('session metadata recovery', () => {
 
       const imported = await transfers.importData(file);
       expect(imported.posterCleanupSkipped ?? false).toBe(cleanupFails);
-      expect(storage.getGroups()[0].name).toBe('Replacement');
+      expect(groupsOf(storage)[0].name).toBe('Replacement');
       vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:old');
       vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
       expect(await TestBed.inject(ImageStorageService).getUrl('old-poster')).toBe(
@@ -290,12 +291,12 @@ describe('session metadata recovery', () => {
           durability: 'persistent',
           posterCleanupSkipped: true,
         });
-      expect(storage.getGroups()[0].name).toBe(
+      expect(groupsOf(storage)[0].name).toBe(
         containsImages ? before.groups['ungrouped'].name : 'Recovered metadata',
       );
       const reloaded = TestBed.runInInjectionContext(() => new StorageService());
       await reloaded.initialize();
-      expect(reloaded.getGroups()[0].name).toBe(
+      expect(groupsOf(reloaded)[0].name).toBe(
         containsImages ? before.groups['ungrouped'].name : 'Recovered metadata',
       );
     },

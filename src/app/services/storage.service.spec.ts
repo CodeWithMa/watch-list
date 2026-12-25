@@ -1,5 +1,6 @@
 import { CURRENT_SCHEMA_VERSION, StorageData } from '../models/storage.model';
 import { StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { IDBFactory, IDBObjectStore as FakeIDBObjectStore } from 'fake-indexeddb';
 import { vi, afterEach, expectTypeOf } from 'vitest';
 import { Item, ReadonlyItem } from '../models/item.model';
@@ -45,7 +46,7 @@ describe('StorageService', () => {
       seasons: [{ seasonNumber: 1, totalEpisodes: 10 }],
     };
     data.items['movie'].watchHistory = [{ date: '2026-01-01', season: 1, episode: 1 }];
-    await service.importData(data);
+    await service.importDataWithImages(data, []);
     const view = service.getDataSignal()()!;
     const clone = vi.spyOn(globalThis, 'structuredClone');
 
@@ -83,7 +84,7 @@ describe('StorageService', () => {
     abortStorageWrites([false, true]);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    const replacement = service.importData(withGroup(service.getData(), 'rejected'));
+    const replacement = service.importDataWithImages(withGroup(service.getData(), 'rejected'), []);
     expect(service.getDataSignal()()).toBe(initial);
     const command = service.mutate((draft) => {
       draft.groups['kept'] = { id: 'kept', name: 'Kept', order: 1 };
@@ -101,7 +102,7 @@ describe('StorageService', () => {
   it('protects entity and array query results while commands still edit detached drafts', async () => {
     const service = TestBed.inject(StorageService);
     await service.initialize();
-    await service.importData(dataWithMovie());
+    await service.importDataWithImages(dataWithMovie(), []);
     const watch = TestBed.inject(WatchListService);
     const groups = TestBed.inject(GroupService);
     for (const array of [
@@ -110,7 +111,6 @@ describe('StorageService', () => {
       watch.history(),
       groups.groups(),
       service.getItems(),
-      service.getGroups(),
     ]) {
       expect(Object.isFrozen(array)).toBe(true);
     }
@@ -155,7 +155,9 @@ describe('StorageService', () => {
 
       expect(service.getDataSignal()()).toBeNull();
       expect(service.getInMemorySessionSignal()()).toBe(false);
-      await expect(service.replaceData(createDefaultStorageData())).rejects.toThrow(/another.*tab/);
+      await expect(replaceCollection(service, createDefaultStorageData())).rejects.toThrow(
+        /another.*tab/,
+      );
       expect(await readRecord(legacy, 'watch-list-data')).toEqual(original);
 
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -174,7 +176,7 @@ describe('StorageService', () => {
 
     await service.initialize();
     expect(service.getData()).toEqual(original);
-    await service.replaceData(withGroup(service.getData(), 'saved-after-retry'));
+    await replaceCollection(service, withGroup(service.getData(), 'saved-after-retry'));
     const reloaded = createStorageService();
     await reloaded.initialize();
     expect(reloaded.getData().groups['saved-after-retry'].name).toBe('saved-after-retry');
@@ -215,7 +217,7 @@ describe('StorageService', () => {
 
       expect(service.getDatabaseErrorSignal()()).toBeNull();
       expect(service.getInMemorySessionSignal()()).toBe(true);
-      await service.replaceData(withGroup(service.getData(), 'session-edit'));
+      await replaceCollection(service, withGroup(service.getData(), 'session-edit'));
       expect(service.getData().groups['session-edit'].name).toBe('session-edit');
       const reloaded = createStorageService();
       await reloaded.initialize();
@@ -226,7 +228,7 @@ describe('StorageService', () => {
   it('invalidates the loaded collection before a newer tab upgrades the database', async () => {
     const service = createStorageService();
     await service.initialize();
-    await service.replaceData(dataWithMovie());
+    await replaceCollection(service, dataWithMovie());
     const snapshot = service.getData();
     let collectionVisibleDuringUpgrade = true;
     const future = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -242,8 +244,10 @@ describe('StorageService', () => {
       expect(collectionVisibleDuringUpgrade).toBe(false);
       expect(service.getDataSignal()()).toBeNull();
       expect(() => service.getData()).toThrow(/reload/i);
-      await expect(service.replaceData(withGroup(snapshot, 'stale'))).rejects.toThrow(/reload/i);
-      await expect(service.importData(snapshot)).rejects.toThrow(/reload/i);
+      await expect(replaceCollection(service, withGroup(snapshot, 'stale'))).rejects.toThrow(
+        /reload/i,
+      );
+      await expect(service.importDataWithImages(snapshot, [])).rejects.toThrow(/reload/i);
       await expect(service.importDataWithImages(snapshot, [])).rejects.toThrow(/reload/i);
       await service.initialize();
       expect(service.getDataSignal()()).toBeNull();
@@ -274,7 +278,7 @@ describe('StorageService', () => {
       expect(service.getDatabaseErrorSignal()()?.recovery).toBe('reload');
       expect(service.getDatabaseErrorSignal()()?.message).toContain('newer version');
       expect(service.getInMemorySessionSignal()()).toBe(false);
-      await expect(service.replaceData(createDefaultStorageData())).rejects.toThrow(
+      await expect(replaceCollection(service, createDefaultStorageData())).rejects.toThrow(
         /newer version/i,
       );
       await service.initialize();
@@ -288,7 +292,7 @@ describe('StorageService', () => {
   it('retries a connection timeout even after metadata initialization previously succeeded', async () => {
     const service = createStorageService();
     await service.initialize();
-    await service.replaceData(dataWithMovie());
+    await replaceCollection(service, dataWithMovie());
     const snapshot = service.getData();
     TestBed.inject(WatchListDatabase).close();
     const blocker = await openTestDatabase();
@@ -338,7 +342,7 @@ describe('StorageService', () => {
       });
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       await service.initialize();
-      await service.replaceData(withGroup(service.getData(), 'session-edit'));
+      await replaceCollection(service, withGroup(service.getData(), 'session-edit'));
       const session = service.getData();
       const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('watch-list', 2);
@@ -403,12 +407,15 @@ describe('StorageService', () => {
   it('loads data persisted by an earlier service instance', async () => {
     const firstService = createStorageService();
     await firstService.initialize();
-    await firstService.importData({
-      schemaVersion: CURRENT_SCHEMA_VERSION,
-      lastModifiedAt: '2026-04-01T10:00:00.000Z',
-      groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
-      items: {},
-    });
+    await firstService.importDataWithImages(
+      {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        lastModifiedAt: '2026-04-01T10:00:00.000Z',
+        groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
+        items: {},
+      },
+      [],
+    );
 
     const secondService = createStorageService();
     await secondService.initialize();
@@ -435,7 +442,7 @@ describe('StorageService', () => {
         seasons: [{ seasonNumber: 1, firstEpisodeAirDate: '2026-10-01', snoozeCount: 2 }],
       },
     };
-    await service.replaceData({ ...service.getData(), items: { delayed: item } });
+    await replaceCollection(service, { ...service.getData(), items: { delayed: item } });
     const reloaded = createStorageService();
     await reloaded.initialize();
     expect(reloaded.getData().items['delayed']).toEqual(item);
@@ -459,7 +466,7 @@ describe('StorageService', () => {
       { status: 'completed' as const, date: '2026-01-02T10:00:00.000Z' },
     ];
     const data = dataWithMovie();
-    await service.replaceData({
+    await replaceCollection(service, {
       ...data,
       items: { movie: { ...data.items.movie, status: 'completed', statusHistory } },
     });
@@ -468,7 +475,7 @@ describe('StorageService', () => {
     expect(reloaded.getData().items['movie'].statusHistory).toEqual(statusHistory);
 
     const portable: unknown = JSON.parse(JSON.stringify(reloaded.getData()));
-    await reloaded.replaceData(data);
+    await replaceCollection(reloaded, data);
     expect(reloaded.getData().items['movie'].statusHistory).toBeUndefined();
     await reloaded.importDataWithImages(portable, []);
     expect(reloaded.getData().items['movie'].statusHistory).toEqual(statusHistory);
@@ -484,13 +491,13 @@ describe('StorageService', () => {
       watchHistory: [{ date: '2026-01-01T10:00:00.000Z', recommendedId: 'other' }],
       statusHistory: [{ status: 'dropped', date: '2026-01-02T10:00:00.000Z', recommended: true }],
     };
-    await service.replaceData({ ...data, items: { movie } });
+    await replaceCollection(service, { ...data, items: { movie } });
     const reloaded = createStorageService();
     await reloaded.initialize();
     expect(reloaded.getData().items['movie']).toEqual(movie);
 
     const portable: unknown = JSON.parse(JSON.stringify(reloaded.getData()));
-    await reloaded.replaceData(data);
+    await replaceCollection(reloaded, data);
     await reloaded.importDataWithImages(portable, []);
     expect(reloaded.getData().items['movie']).toEqual(movie);
   });
@@ -503,13 +510,13 @@ describe('StorageService', () => {
       ...data.items.movie,
       details: { source: 'tmdb', id: 11, year: 1977, runtimeMinutes: 121, genres: ['Adventure'] },
     };
-    await service.replaceData({ ...data, items: { movie } });
+    await replaceCollection(service, { ...data, items: { movie } });
     const reloaded = createStorageService();
     await reloaded.initialize();
     expect(reloaded.getData().items['movie']).toEqual(movie);
 
     const portable: unknown = JSON.parse(JSON.stringify(reloaded.getData()));
-    await reloaded.replaceData(data);
+    await replaceCollection(reloaded, data);
     expect(reloaded.getData().items['movie'].details).toBeUndefined();
     await reloaded.importDataWithImages(portable, []);
     expect(reloaded.getData().items['movie']).toEqual(movie);
@@ -565,8 +572,9 @@ describe('StorageService', () => {
       expect(service.getCompatibilityErrorSignal()()?.version).toBe(CURRENT_SCHEMA_VERSION + 1);
       expect(service.getUnsupportedData()).toEqual(raw);
       expect(() => service.getData()).toThrow(/newer version of Watch List/);
-      await expect(service.replaceData(supported)).rejects.toThrow(/newer version of Watch List/);
-      await expect(service.importData(supported)).rejects.toThrow(/newer version of Watch List/);
+      await expect(replaceCollection(service, supported)).rejects.toThrow(
+        /newer version of Watch List/,
+      );
       await expect(service.importDataWithImages(supported, [])).rejects.toThrow(
         /newer version of Watch List/,
       );
@@ -599,7 +607,7 @@ describe('StorageService', () => {
     expect(backup).toEqual(corruptData);
   });
 
-  it.each(['save', 'import', 'portable'] as const)(
+  it.each(['save', 'import'] as const)(
     'locks an initialized collection instead of overwriting a newer cross-tab document during %s',
     async (operation) => {
       const service = createStorageService();
@@ -616,10 +624,8 @@ describe('StorageService', () => {
 
       const writes = [1, 2].map(() =>
         operation === 'save'
-          ? service.replaceData(snapshot)
-          : operation === 'import'
-            ? service.importData(snapshot)
-            : service.importDataWithImages(snapshot, [poster('replacement')]),
+          ? replaceCollection(service, snapshot)
+          : service.importDataWithImages(snapshot, [poster('replacement')]),
       );
       const results = await Promise.allSettled(writes);
 
@@ -635,7 +641,9 @@ describe('StorageService', () => {
         images.onsuccess = () => resolve(images.result);
       });
       expect(remaining).toEqual([image]);
-      await expect(service.replaceData(snapshot)).rejects.toThrow(/newer version of Watch List/);
+      await expect(replaceCollection(service, snapshot)).rejects.toThrow(
+        /newer version of Watch List/,
+      );
       database.close();
     },
   );
@@ -678,7 +686,7 @@ describe('StorageService', () => {
     const raw = { schemaVersion: CURRENT_SCHEMA_VERSION + 1, futureRecords: ['keep'] };
     const upgrade = upgradeAfterNextRead(database, raw);
 
-    await service.replaceData(withGroup(service.getData(), 'edited'));
+    await replaceCollection(service, withGroup(service.getData(), 'edited'));
     await upgrade;
 
     expect(await readRecord(database, 'watch-list-data')).toEqual(raw);
@@ -728,14 +736,12 @@ describe('StorageService', () => {
     await writeRecord(database, raw);
     const supported = dataWithMovie();
 
-    for (const operation of ['save', 'import', 'portable'] as const) {
+    for (const operation of ['save', 'import'] as const) {
       const service = createStorageService();
       const write =
         operation === 'save'
-          ? service.replaceData(supported)
-          : operation === 'import'
-            ? service.importData(supported)
-            : service.importDataWithImages(supported, [poster('replacement')]);
+          ? replaceCollection(service, supported)
+          : service.importDataWithImages(supported, [poster('replacement')]);
 
       await expect(write).rejects.toThrow(/newer version of Watch List/);
       expect(service.getDataSignal()()).toBeNull();
@@ -895,7 +901,7 @@ describe('StorageService', () => {
       if (invalid === 'group') movie.groupId = 'missing';
 
       await expect(
-        service.replaceData({ ...unsafe, items: { ...unsafe.items, other } }),
+        replaceCollection(service, { ...unsafe, items: { ...unsafe.items, other } }),
       ).rejects.toThrow(/Invalid/);
 
       expect(service.getData()).toEqual(original);
@@ -935,7 +941,7 @@ describe('StorageService', () => {
       await recovered.initialize();
       expect(recovered.getData().items['movie'].title).toBe('Movie');
       expect(recovered.getInMemorySessionSignal()()).toBe(true);
-      await recovered.replaceData(withGroup(recovered.getData(), 'session-only'));
+      await replaceCollection(recovered, withGroup(recovered.getData(), 'session-only'));
       expect(recovered.getInMemorySessionSignal()()).toBe(true);
       failure.mockRestore();
 
@@ -1048,35 +1054,38 @@ describe('StorageService', () => {
     const service = createStorageService();
     await service.initialize();
 
-    await service.importData({
-      schemaVersion: 2,
-      lastModifiedAt: '2026-04-01T10:00:00.000Z',
-      groups: {},
-      items: {
-        series1: {
-          id: 'series1',
-          title: 'Test Series',
-          type: 'series',
-          groupId: 'ungrouped',
-          status: 'in-progress',
-          isAdult: false,
-          createdAt: '2026-03-01T10:00:00.000Z',
-          progress: {
-            season: 2,
-            episode: 3,
-            totalEpisodes: 10,
-            totalSeasons: 3,
-          },
-          watchHistory: [
-            {
-              date: '2026-03-02T12:00:00.000Z',
+    await service.importDataWithImages(
+      {
+        schemaVersion: 2,
+        lastModifiedAt: '2026-04-01T10:00:00.000Z',
+        groups: {},
+        items: {
+          series1: {
+            id: 'series1',
+            title: 'Test Series',
+            type: 'series',
+            groupId: 'ungrouped',
+            status: 'in-progress',
+            isAdult: false,
+            createdAt: '2026-03-01T10:00:00.000Z',
+            progress: {
               season: 2,
               episode: 3,
+              totalEpisodes: 10,
+              totalSeasons: 3,
             },
-          ],
+            watchHistory: [
+              {
+                date: '2026-03-02T12:00:00.000Z',
+                season: 2,
+                episode: 3,
+              },
+            ],
+          },
         },
       },
-    });
+      [],
+    );
 
     const data = service.getData();
     expect(data.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
@@ -1098,24 +1107,27 @@ describe('StorageService', () => {
     const service = createStorageService();
     await service.initialize();
 
-    await service.importData({
-      schemaVersion: 5,
-      lastModifiedAt: '2026-04-01T10:00:00.000Z',
-      groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
-      items: {
-        movie1: {
-          id: 'movie1',
-          title: 'Old Poster',
-          type: 'movie',
-          groupId: 'ungrouped',
-          status: 'not-started',
-          isAdult: false,
-          createdAt: '2026-03-01T10:00:00.000Z',
-          watchHistory: [],
-          posterPath: 'https://example.test/poster.jpg',
+    await service.importDataWithImages(
+      {
+        schemaVersion: 5,
+        lastModifiedAt: '2026-04-01T10:00:00.000Z',
+        groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
+        items: {
+          movie1: {
+            id: 'movie1',
+            title: 'Old Poster',
+            type: 'movie',
+            groupId: 'ungrouped',
+            status: 'not-started',
+            isAdult: false,
+            createdAt: '2026-03-01T10:00:00.000Z',
+            watchHistory: [],
+            posterPath: 'https://example.test/poster.jpg',
+          },
         },
       },
-    });
+      [],
+    );
 
     const item = service.getData().items['movie1'];
     expect(item.posterId).toBeUndefined();
@@ -1127,12 +1139,15 @@ describe('StorageService', () => {
     await service.initialize();
 
     await expect(
-      service.importData({
-        schemaVersion: 2,
-        lastModifiedAt: '2026-04-01T10:00:00.000Z',
-        groups: {},
-        items: [],
-      }),
+      service.importDataWithImages(
+        {
+          schemaVersion: 2,
+          lastModifiedAt: '2026-04-01T10:00:00.000Z',
+          groups: {},
+          items: [],
+        },
+        [],
+      ),
     ).rejects.toThrowError('Invalid data format');
   });
 
@@ -1140,60 +1155,15 @@ describe('StorageService', () => {
     const service = createStorageService();
     await service.initialize();
 
-    await service.importData({
-      schemaVersion: 4,
-      lastModifiedAt: '2026-04-01T10:00:00.000Z',
-      groups: {},
-      items: {
-        bad: {
-          id: 'bad',
-          title: 'Bad Series',
-          type: 'series',
-          groupId: 'ungrouped',
-          status: 'in-progress',
-          isAdult: false,
-          createdAt: '2026-03-01T10:00:00.000Z',
-          progress: {
-            season: 1,
-            episode: 1,
-            seasons: [
-              { seasonNumber: 1, totalEpisodes: 10 },
-              { seasonNumber: 1, totalEpisodes: 8 },
-            ],
-          },
-          watchHistory: [],
-        },
-        good: {
-          id: 'good',
-          title: 'Good Series',
-          type: 'series',
-          groupId: 'ungrouped',
-          status: 'in-progress',
-          isAdult: false,
-          createdAt: '2026-03-01T10:00:00.000Z',
-          watchHistory: [],
-        },
-      },
-    });
-
-    const data = service.getData();
-    expect(data.items['bad']).toBeUndefined();
-    expect(data.items['good']).toMatchObject({ title: 'Good Series' });
-  });
-
-  it('rejects an import when every item is invalid', async () => {
-    const service = createStorageService();
-    await service.initialize();
-
-    await expect(
-      service.importData({
+    await service.importDataWithImages(
+      {
         schemaVersion: 4,
         lastModifiedAt: '2026-04-01T10:00:00.000Z',
         groups: {},
         items: {
-          series1: {
-            id: 'series1',
-            title: 'Test Series',
+          bad: {
+            id: 'bad',
+            title: 'Bad Series',
             type: 'series',
             groupId: 'ungrouped',
             status: 'in-progress',
@@ -1209,8 +1179,59 @@ describe('StorageService', () => {
             },
             watchHistory: [],
           },
+          good: {
+            id: 'good',
+            title: 'Good Series',
+            type: 'series',
+            groupId: 'ungrouped',
+            status: 'in-progress',
+            isAdult: false,
+            createdAt: '2026-03-01T10:00:00.000Z',
+            watchHistory: [],
+          },
         },
-      }),
+      },
+      [],
+    );
+
+    const data = service.getData();
+    expect(data.items['bad']).toBeUndefined();
+    expect(data.items['good']).toMatchObject({ title: 'Good Series' });
+  });
+
+  it('rejects an import when every item is invalid', async () => {
+    const service = createStorageService();
+    await service.initialize();
+
+    await expect(
+      service.importDataWithImages(
+        {
+          schemaVersion: 4,
+          lastModifiedAt: '2026-04-01T10:00:00.000Z',
+          groups: {},
+          items: {
+            series1: {
+              id: 'series1',
+              title: 'Test Series',
+              type: 'series',
+              groupId: 'ungrouped',
+              status: 'in-progress',
+              isAdult: false,
+              createdAt: '2026-03-01T10:00:00.000Z',
+              progress: {
+                season: 1,
+                episode: 1,
+                seasons: [
+                  { seasonNumber: 1, totalEpisodes: 10 },
+                  { seasonNumber: 1, totalEpisodes: 8 },
+                ],
+              },
+              watchHistory: [],
+            },
+          },
+        },
+        [],
+      ),
     ).rejects.toThrowError('Invalid migrated data');
   });
 
@@ -1218,26 +1239,29 @@ describe('StorageService', () => {
     const service = createStorageService();
     await service.initialize();
 
-    await service.importData({
-      schemaVersion: CURRENT_SCHEMA_VERSION,
-      lastModifiedAt: '2026-04-01T10:00:00.000Z',
-      groups: {
-        ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 },
-        bad: { id: 'bad' },
-      },
-      items: {
-        item1: {
-          id: 'item1',
-          title: 'Orphaned',
-          type: 'movie',
-          groupId: 'bad',
-          status: 'not-started',
-          isAdult: false,
-          createdAt: '2026-03-01T10:00:00.000Z',
-          watchHistory: [],
+    await service.importDataWithImages(
+      {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        lastModifiedAt: '2026-04-01T10:00:00.000Z',
+        groups: {
+          ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 },
+          bad: { id: 'bad' },
+        },
+        items: {
+          item1: {
+            id: 'item1',
+            title: 'Orphaned',
+            type: 'movie',
+            groupId: 'bad',
+            status: 'not-started',
+            isAdult: false,
+            createdAt: '2026-03-01T10:00:00.000Z',
+            watchHistory: [],
+          },
         },
       },
-    });
+      [],
+    );
 
     const data = service.getData();
     expect(data.groups['bad']).toBeUndefined();
@@ -1248,28 +1272,31 @@ describe('StorageService', () => {
     const service = createStorageService();
     await service.initialize();
 
-    await service.importData({
-      schemaVersion: 4,
-      lastModifiedAt: '2026-04-01T10:00:00.000Z',
-      groups: {},
-      items: {
-        series1: {
-          id: 'series1',
-          title: 'Weekly Series',
-          type: 'series',
-          groupId: 'ungrouped',
-          status: 'in-progress',
-          isAdult: false,
-          createdAt: '2026-03-01T10:00:00.000Z',
-          progress: {
-            season: 1,
-            episode: 2,
-            seasons: [{ seasonNumber: 1, totalEpisodes: 10, firstEpisodeAirDate: '2026-05-01' }],
+    await service.importDataWithImages(
+      {
+        schemaVersion: 4,
+        lastModifiedAt: '2026-04-01T10:00:00.000Z',
+        groups: {},
+        items: {
+          series1: {
+            id: 'series1',
+            title: 'Weekly Series',
+            type: 'series',
+            groupId: 'ungrouped',
+            status: 'in-progress',
+            isAdult: false,
+            createdAt: '2026-03-01T10:00:00.000Z',
+            progress: {
+              season: 1,
+              episode: 2,
+              seasons: [{ seasonNumber: 1, totalEpisodes: 10, firstEpisodeAirDate: '2026-05-01' }],
+            },
+            watchHistory: [],
           },
-          watchHistory: [],
         },
       },
-    });
+      [],
+    );
 
     expect(service.getData().items['series1'].progress?.seasons[0].firstEpisodeAirDate).toBe(
       '2026-05-01',
@@ -1322,7 +1349,10 @@ describe('StorageService', () => {
         });
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
       }
-      const first = service.replaceData(withGroup(createDefaultStorageData(), 'replacement'));
+      const first = replaceCollection(
+        service,
+        withGroup(createDefaultStorageData(), 'replacement'),
+      );
       const second = service.mutate((data) => {
         data.groups['intent'] = { id: 'intent', name: 'Intent', order: 2 };
       });
@@ -1356,66 +1386,61 @@ describe('StorageService', () => {
     expect(service.getData().groups['session']).toBeDefined();
   });
 
-  describe.each(['items', 'import', 'portable'] as const)(
-    'coexisting %s and intent writes',
-    (kind) => {
-      describe.each([false, true])('intent invoked first: %s', (intentFirst) => {
-        it.each([
-          [false, false],
-          [false, true],
-          [true, false],
-          [true, true],
-        ])(
-          'settles success/failure combinations without provisional leakage (%s, %s)',
-          async (firstSucceeds, secondSucceeds) => {
-            const service = createStorageService();
-            await service.initialize();
-            const initial = service.getData();
-            abortStorageWrites([firstSucceeds, secondSucceeds]);
-            vi.spyOn(console, 'error').mockImplementation(() => undefined);
-            const replace = () => {
-              const snapshot = withGroup(initial, 'replacement');
-              switch (kind) {
-                case 'items':
-                  return service.mutate((draft) => {
-                    draft.items = dataWithMovie().items;
-                  });
-                case 'import':
-                  return service.importData(snapshot);
-                case 'portable':
-                  return service.importDataWithImages(snapshot, []);
-              }
-            };
-            const intent = () =>
-              service.mutate((data) => {
-                data.groups['intent'] = { id: 'intent', name: 'Intent', order: 2 };
-              });
-            const first = intentFirst ? intent() : replace();
-            const second = intentFirst ? replace() : intent();
-            const results = await Promise.allSettled([first, second]);
-            expect(results.map((result) => result.status)).toEqual([
-              firstSucceeds ? 'fulfilled' : 'rejected',
-              secondSucceeds ? 'fulfilled' : 'rejected',
-            ]);
-            expect(Object.hasOwn(service.getData().groups, 'replacement')).toBe(
-              kind !== 'items' && (intentFirst ? secondSucceeds : firstSucceeds),
-            );
-            expect(Object.hasOwn(service.getData().groups, 'intent')).toBe(
-              intentFirst ? firstSucceeds && (kind === 'items' || !secondSucceeds) : secondSucceeds,
-            );
-            if (kind === 'items') {
-              expect(Object.hasOwn(service.getData().items, 'movie')).toBe(
-                intentFirst ? secondSucceeds : firstSucceeds,
-              );
+  describe.each(['items', 'import'] as const)('coexisting %s and intent writes', (kind) => {
+    describe.each([false, true])('intent invoked first: %s', (intentFirst) => {
+      it.each([
+        [false, false],
+        [false, true],
+        [true, false],
+        [true, true],
+      ])(
+        'settles success/failure combinations without provisional leakage (%s, %s)',
+        async (firstSucceeds, secondSucceeds) => {
+          const service = createStorageService();
+          await service.initialize();
+          const initial = service.getData();
+          abortStorageWrites([firstSucceeds, secondSucceeds]);
+          vi.spyOn(console, 'error').mockImplementation(() => undefined);
+          const replace = () => {
+            const snapshot = withGroup(initial, 'replacement');
+            switch (kind) {
+              case 'items':
+                return service.mutate((draft) => {
+                  draft.items = dataWithMovie().items;
+                });
+              case 'import':
+                return service.importDataWithImages(snapshot, []);
             }
-            const reloaded = createStorageService();
-            await reloaded.initialize();
-            expect(reloaded.getData()).toEqual(service.getData());
-          },
-        );
-      });
-    },
-  );
+          };
+          const intent = () =>
+            service.mutate((data) => {
+              data.groups['intent'] = { id: 'intent', name: 'Intent', order: 2 };
+            });
+          const first = intentFirst ? intent() : replace();
+          const second = intentFirst ? replace() : intent();
+          const results = await Promise.allSettled([first, second]);
+          expect(results.map((result) => result.status)).toEqual([
+            firstSucceeds ? 'fulfilled' : 'rejected',
+            secondSucceeds ? 'fulfilled' : 'rejected',
+          ]);
+          expect(Object.hasOwn(service.getData().groups, 'replacement')).toBe(
+            kind !== 'items' && (intentFirst ? secondSucceeds : firstSucceeds),
+          );
+          expect(Object.hasOwn(service.getData().groups, 'intent')).toBe(
+            intentFirst ? firstSucceeds && (kind === 'items' || !secondSucceeds) : secondSucceeds,
+          );
+          if (kind === 'items') {
+            expect(Object.hasOwn(service.getData().items, 'movie')).toBe(
+              intentFirst ? secondSucceeds : firstSucceeds,
+            );
+          }
+          const reloaded = createStorageService();
+          await reloaded.initialize();
+          expect(reloaded.getData()).toEqual(service.getData());
+        },
+      );
+    });
+  });
 
   it.each(['throw', 'invalid'] as const)(
     'discards a draft that fails by %s and continues the queue',
@@ -1451,11 +1476,11 @@ describe('StorageService', () => {
     'keeps publication ordered across startup when saves settle (%s, %s)',
     async (firstSucceeds, secondSucceeds) => {
       const service = createStorageService();
-      const first = service.replaceData(withGroup(createDefaultStorageData(), 'first'));
+      const first = replaceCollection(service, withGroup(createDefaultStorageData(), 'first'));
       await service.initialize();
       abortStorageWrites([firstSucceeds, secondSucceeds]);
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      const second = service.replaceData(withGroup(createDefaultStorageData(), 'second'));
+      const second = replaceCollection(service, withGroup(createDefaultStorageData(), 'second'));
       const results = await Promise.allSettled([first, second]);
       expect(results.map((result) => result.status)).toEqual([
         firstSucceeds ? 'fulfilled' : 'rejected',
@@ -1474,7 +1499,7 @@ describe('StorageService', () => {
     },
   );
 
-  it('restores the last persisted data when an import cannot be written', async () => {
+  it('restores the last persisted data when a save cannot be written', async () => {
     const service = createStorageService();
     await service.initialize();
     const persistedData = service.getData();
@@ -1482,7 +1507,7 @@ describe('StorageService', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(
-      service.importData({
+      replaceCollection(service, {
         ...persistedData,
         groups: {
           ...persistedData.groups,
@@ -1503,7 +1528,7 @@ describe('StorageService', () => {
     const changed = service.getData();
     changed.groups['ungrouped'].name = 'Renamed';
 
-    await expect(service.importData(changed)).rejects.toThrowError('Disk full');
+    await expect(replaceCollection(service, changed)).rejects.toThrowError('Disk full');
 
     expect(service.getData().groups['ungrouped'].name).toBe('Ungrouped');
   });
@@ -1515,11 +1540,11 @@ describe('StorageService', () => {
     failNextDataWrite(service);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    const failedImport = service.importData(withGroup(persistedData, 'failed'));
-    const succeedingImport = service.importData(withGroup(persistedData, 'succeeding'));
+    const failedSave = replaceCollection(service, withGroup(persistedData, 'failed'));
+    const succeedingSave = replaceCollection(service, withGroup(persistedData, 'succeeding'));
 
-    await expect(failedImport).rejects.toThrowError('Disk full');
-    await succeedingImport;
+    await expect(failedSave).rejects.toThrowError('Disk full');
+    await succeedingSave;
 
     expect(service.getData().groups['succeeding']).toMatchObject({ name: 'succeeding' });
   });
@@ -1594,7 +1619,7 @@ describe('StorageService', () => {
         function write(kind: typeof firstKind, id: string) {
           const data = withGroup(committed, id);
           return kind === 'save'
-            ? service.replaceData(data)
+            ? replaceCollection(service, data)
             : service.importDataWithImages(data, [poster(id)]);
         }
       },
@@ -1609,7 +1634,7 @@ describe('StorageService', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     const results = await Promise.allSettled([
-      service.replaceData(withGroup(initial, 'committed')),
+      replaceCollection(service, withGroup(initial, 'committed')),
       service.importDataWithImages(withGroup(initial, 'failed-first'), []),
       service.importDataWithImages(withGroup(initial, 'failed-second'), []),
     ]);
@@ -1620,7 +1645,7 @@ describe('StorageService', () => {
     await reloaded.initialize();
     expect(reloaded.getData()).toEqual(service.getData());
 
-    await service.replaceData(withGroup(service.getData(), 'recovered'));
+    await replaceCollection(service, withGroup(service.getData(), 'recovered'));
     expect(service.getSaveErrorSignal()()).toBeNull();
     expect(service.getData().groups).toEqual(
       withGroup(withGroup(initial, 'committed'), 'recovered').groups,
@@ -1662,7 +1687,7 @@ describe('StorageService', () => {
         test: { id: 'test', name: 'Test', order: 1 },
       },
     };
-    await expect(service.replaceData(updated)).resolves.toMatchObject({
+    await expect(replaceCollection(service, updated)).resolves.toMatchObject({
       durability: 'session-only',
     });
 
@@ -1703,7 +1728,7 @@ describe('StorageService', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const service = createStorageService();
     await service.initialize();
-    await service.replaceData(withGroup(service.getData(), 'session'));
+    await replaceCollection(service, withGroup(service.getData(), 'session'));
     const previous = service.getData();
     const imported = dataWithMovie();
 

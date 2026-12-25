@@ -4,6 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { of } from 'rxjs';
 import { StorageService } from '../services/storage.service';
+import { replaceCollection } from '../services/storage.test-utils';
 import { WatchListService } from '../services/watch-list.service';
 import { controlStorageWrites, holdStorageWrite } from '../services/indexeddb-write.test-utils';
 import { createSuggestionProviders } from '../services/suggestion-search.test-utils';
@@ -474,7 +475,7 @@ async function expectReload(storage: StorageService) {
 }
 
 async function seedSeries(storage: StorageService) {
-  await storage.replaceData({
+  await replaceCollection(storage, {
     ...storage.getData(),
     items: {
       series: {

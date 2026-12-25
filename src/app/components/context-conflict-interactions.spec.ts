@@ -3,6 +3,7 @@ import { Injector } from '@angular/core';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from '../services/storage.service';
+import { groupsOf } from '../services/storage.test-utils';
 import { WatchListDatabase } from '../services/watch-list-database.service';
 import { GroupManagerComponent } from './group-manager/group-manager.component';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
@@ -65,17 +66,17 @@ describe('Conflict recovery interactions', () => {
     expect(input.value).toBe('My draft group');
     expect(storage.getConflictSignal()()).toBe(true);
     expect(storage.getInMemorySessionSignal()()).toBe(false);
-    expect(storage.getGroups()[0].name).toBe('Ungrouped');
+    expect(groupsOf(storage)[0].name).toBe('Ungrouped');
     button(root, 'Refresh collection').click();
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(root.textContent).toContain('External group');
     });
     expect(input.value).toBe('My draft group');
-    expect(storage.getGroups()).toHaveLength(1);
+    expect(groupsOf(storage)).toHaveLength(1);
     root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     await vi.waitFor(() =>
-      expect(storage.getGroups().map((group) => group.name)).toEqual([
+      expect(groupsOf(storage).map((group) => group.name)).toEqual([
         'External group',
         'My draft group',
       ]),
@@ -303,10 +304,10 @@ describe('Conflict recovery interactions', () => {
       fixture.detectChanges();
       expect(root.textContent).toContain('Collection refreshed');
     });
-    expect(storage.getGroups()[0].name).toBe('External group');
+    expect(groupsOf(storage)[0].name).toBe('External group');
     expect(root.textContent).toContain('collection.json');
     button(root, 'Confirm Import').click();
-    await vi.waitFor(() => expect(storage.getGroups()[0].name).toBe('Imported group'));
+    await vi.waitFor(() => expect(groupsOf(storage)[0].name).toBe('Imported group'));
   });
 
   it('keeps an add-item draft across refresh without replaying the rejected creation', async () => {
@@ -348,7 +349,7 @@ describe('Conflict recovery interactions', () => {
     submit();
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
     expect(storage.getItems()).toMatchObject([{ title: 'New movie draft' }]);
-    expect(storage.getGroups()[0].name).toBe('External group');
+    expect(groupsOf(storage)[0].name).toBe('External group');
   });
 
   it('keeps group editing and its draft open when refresh reveals the group was deleted', async () => {
@@ -391,7 +392,7 @@ describe('Conflict recovery interactions', () => {
       expect(root.textContent).toContain('no longer exists');
     });
     expect(name.value).toBe('My rename');
-    expect(storage.getGroups()).toHaveLength(1);
+    expect(groupsOf(storage)).toHaveLength(1);
   });
 });
 

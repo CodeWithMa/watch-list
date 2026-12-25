@@ -5,6 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { routes } from '../app.routes';
 import { StorageService } from '../services/storage.service';
+import { replaceCollection } from '../services/storage.test-utils';
 import { ImageStorageService } from '../services/image-storage.service';
 import { holdStorageWrite } from '../services/indexeddb-write.test-utils';
 import { createSuggestionProviders } from '../services/suggestion-search.test-utils';
@@ -146,7 +147,7 @@ describe('Item form navigation with pending saves', () => {
 
 async function addOtherItem(storage: StorageService) {
   const data = storage.getData();
-  await storage.replaceData({
+  await replaceCollection(storage, {
     ...data,
     items: { ...data.items, other: { ...data.items['series'], id: 'other', title: 'Other item' } },
   });
@@ -198,7 +199,7 @@ async function setup() {
   });
   const storage = TestBed.inject(StorageService);
   await storage.initialize();
-  await storage.replaceData({
+  await replaceCollection(storage, {
     ...storage.getData(),
     items: {
       series: {

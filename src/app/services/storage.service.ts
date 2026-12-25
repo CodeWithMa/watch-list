@@ -110,18 +110,6 @@ export class StorageService {
     return this.loading.asReadonly();
   }
 
-  async importData(data: unknown): Promise<StorageData> {
-    const normalized = normalizeStorageData(data);
-    await this.replaceData(normalized.data);
-    return this.getData();
-  }
-
-  async replaceData(data: StorageData) {
-    return this.enqueueMutation(() => undefined, {
-      replacement: validateSaveData(data),
-    });
-  }
-
   async mutate<T>(intent: (draft: StorageData) => T): Promise<MutationResult<T>> {
     return this.enqueueMutation(intent);
   }
@@ -419,12 +407,6 @@ export class StorageService {
 
   getItems() {
     return freezeReadModel(Object.values(this.getReadModel().items));
-  }
-
-  getGroups() {
-    return freezeReadModel(
-      Object.values(this.getReadModel().groups).sort((a, b) => a.order - b.order),
-    );
   }
 
   private getReadModel() {

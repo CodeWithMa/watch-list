@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ImportExportService } from './import-export.service';
 import { StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { ImageStorageService } from './image-storage.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { vi, afterEach } from 'vitest';
@@ -22,22 +23,25 @@ describe('import version compatibility', () => {
       });
       const storage = TestBed.inject(StorageService);
       await storage.initialize();
-      await storage.importData({
-        ...createDefaultStorageData(),
-        items: {
-          movie: {
-            id: 'movie',
-            title: 'Keep this movie',
-            type: 'movie',
-            groupId: 'ungrouped',
-            status: 'not-started',
-            isAdult: false,
-            createdAt: '2026-01-01',
-            watchHistory: [],
-            posterId: 'existing-poster',
+      await storage.importDataWithImages(
+        {
+          ...createDefaultStorageData(),
+          items: {
+            movie: {
+              id: 'movie',
+              title: 'Keep this movie',
+              type: 'movie',
+              groupId: 'ungrouped',
+              status: 'not-started',
+              isAdult: false,
+              createdAt: '2026-01-01',
+              watchHistory: [],
+              posterId: 'existing-poster',
+            },
           },
         },
-      });
+        [],
+      );
       const original = storage.getData();
       const settings = TestBed.inject(ProviderSettingsService);
       settings.setEnabled('tmdb', false);
@@ -90,7 +94,7 @@ describe('import version compatibility', () => {
         request.onsuccess = () => resolve(request.result);
       });
       expect(images).toEqual([image]);
-      await expect(storage.replaceData(original)).resolves.toMatchObject({
+      await expect(replaceCollection(storage, original)).resolves.toMatchObject({
         durability: 'persistent',
       });
       database.close();
