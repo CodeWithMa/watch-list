@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from './storage.service';
+import { groupsOf, replaceCollection } from './storage.test-utils';
 import { WatchListService } from './watch-list.service';
 import type { Item } from '../models/item.model';
 import { GroupService } from './group.service';
@@ -120,7 +121,7 @@ describe('Settled watch actions', () => {
           watchHistory: next === 'watched' ? [{ season: 1, episode: 2 }] : [],
         });
         if (next === 'group')
-          expect(storage.getGroups().map((group) => group.name)).toEqual(['Ungrouped', 'Later']);
+          expect(groupsOf(storage).map((group) => group.name)).toEqual(['Ungrouped', 'Later']);
         await expectReload(storage);
       },
     );
@@ -198,7 +199,7 @@ describe('Settled watch actions', () => {
         { season: 3, episode: 2 },
       ],
     });
-    expect(storage.getGroups().map((group) => group.name)).toEqual(['Ungrouped', 'Later']);
+    expect(groupsOf(storage).map((group) => group.name)).toEqual(['Ungrouped', 'Later']);
     await expectReload(storage);
   });
 
@@ -239,7 +240,7 @@ describe('Settled watch actions', () => {
       async (groupSucceeds, watchedSucceeds) => {
         const { storage, watch } = await setup();
         const original = storage.getData();
-        await storage.replaceData({
+        await replaceCollection(storage, {
           ...original,
           groups: { ...original.groups, films: { id: 'films', name: 'Films', order: 1 } },
           items: { series: { ...original.items['series'], groupId: 'films' } },
@@ -258,7 +259,7 @@ describe('Settled watch actions', () => {
             (success) => (success ? 'fulfilled' : 'rejected'),
           ),
         );
-        expect(storage.getGroups().map((group) => group.id)).toEqual(
+        expect(groupsOf(storage).map((group) => group.id)).toEqual(
           groupSucceeds ? ['ungrouped'] : ['ungrouped', 'films'],
         );
         expect(watch.getItemById('series')).toMatchObject({
@@ -275,7 +276,7 @@ describe('Settled watch actions', () => {
     const { storage, watch } = await setup();
     const previous = { date: '2026-01-01T10:00:00Z' };
     const data = storage.getData();
-    await storage.replaceData({
+    await replaceCollection(storage, {
       ...data,
       items: {
         movie: {
@@ -321,7 +322,7 @@ describe('Settled watch actions', () => {
               type: 'movie',
               progress: undefined,
             };
-            await storage.replaceData({ ...original, items: { ...original.items, other } });
+            await replaceCollection(storage, { ...original, items: { ...original.items, other } });
             const saveItem = () =>
               itemAction === 'add'
                 ? watch.addItem({
@@ -438,6 +439,6 @@ async function setup() {
       ],
     },
   };
-  await storage.replaceData({ ...storage.getData(), items: { series } });
+  await replaceCollection(storage, { ...storage.getData(), items: { series } });
   return { storage, watch };
 }

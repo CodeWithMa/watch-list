@@ -3,6 +3,7 @@ import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { createDefaultStorageData } from '../domain/storage-schema';
 import { CollectionConflictError, StorageService } from './storage.service';
+import { groupsOf } from './storage.test-utils';
 import { ImageStorageService } from './image-storage.service';
 import { ImportExportService } from './import-export.service';
 import { ProviderSettingsService } from './provider-settings.service';
@@ -74,7 +75,7 @@ describe('Poster persistence context conflicts', () => {
       });
       const afterRetry = createPosterContext();
       await afterRetry.storage.initialize();
-      expect(afterRetry.storage.getGroups()[0].name).toBe('Saved after refresh');
+      expect(groupsOf(afterRetry.storage)[0].name).toBe('Saved after refresh');
     },
   );
 
@@ -91,7 +92,7 @@ describe('Poster persistence context conflicts', () => {
     ).rejects.toBeInstanceOf(CollectionConflictError);
     const reloaded = createPosterContext();
     await reloaded.storage.initialize();
-    expect(reloaded.storage.getGroups()[0].name).toBe('Ungrouped');
+    expect(groupsOf(reloaded.storage)[0].name).toBe('Ungrouped');
   });
 
   it('settles an earlier poster command before validating a later collection command', async () => {
@@ -136,7 +137,7 @@ describe('Poster persistence context conflicts', () => {
         title: 'Movie with poster',
         posterId,
       });
-      expect(reloaded.storage.getGroups()[0].name).toBe('Concurrent edit');
+      expect(groupsOf(reloaded.storage)[0].name).toBe('Concurrent edit');
       expect(await reloaded.images.getUrl(posterId)).toBe('blob:poster');
       await reloaded.storage.mutate((draft) => {
         draft.items[reloaded.storage.getItems()[0].id].title = 'Edited after reload';
@@ -171,7 +172,7 @@ describe('Poster persistence context conflicts', () => {
       });
       const reloaded = createPosterContext();
       await reloaded.storage.initialize();
-      expect(reloaded.storage.getGroups()[0].name).toBe('After aborted poster');
+      expect(groupsOf(reloaded.storage)[0].name).toBe('After aborted poster');
       expect(await reloaded.images.getUrl(posterId)).toBeNull();
       expect(reloaded.storage.getItems()).toEqual([]);
       expect(writer.storage.getConflictSignal()()).toBe(false);

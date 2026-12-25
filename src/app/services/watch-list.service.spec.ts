@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { WatchListService } from './watch-list.service';
 import { StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { Item } from '../models/item.model';
 import { CURRENT_SCHEMA_VERSION } from '../models/storage.model';
 import { IDBFactory } from 'fake-indexeddb';
@@ -446,10 +447,13 @@ describe('WatchListService', () => {
         ...original,
         availabilityDeferral: { season: 1, episode: 1, until: '2026-10-20T14:00:00+02:00' },
       };
-      await storageService.importData({
-        ...storageService.getData(),
-        items: { deferred: imported, other: createItem({ id: 'other' }) },
-      });
+      await storageService.importDataWithImages(
+        {
+          ...storageService.getData(),
+          items: { deferred: imported, other: createItem({ id: 'other' }) },
+        },
+        [],
+      );
       expect(service.getItemById('deferred')).toEqual(imported);
       const recommendations = TestBed.inject(RoundRobinService);
       expect(recommendations.nextSeries()).toBeNull();
@@ -491,12 +495,15 @@ describe('WatchListService', () => {
         { season: 1, episode: 1, until: '2026-02-31T12:00:00.000Z' },
       ]) {
         await expect(
-          storageService.importData({
-            ...before,
-            items: {
-              deferred: { ...before.items['deferred'], availabilityDeferral },
+          storageService.importDataWithImages(
+            {
+              ...before,
+              items: {
+                deferred: { ...before.items['deferred'], availabilityDeferral },
+              },
             },
-          }),
+            [],
+          ),
         ).rejects.toThrow('Invalid migrated data');
       }
       expect(storageService.getData()).toEqual(before);
@@ -724,7 +731,7 @@ describe('WatchListService', () => {
         createdAt: '2026-04-01T10:00:00.000Z',
       };
 
-      await storageService.replaceData({
+      await replaceCollection(storageService, {
         schemaVersion: CURRENT_SCHEMA_VERSION,
         lastModifiedAt: '2026-04-01T10:00:00.000Z',
         groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
@@ -758,7 +765,7 @@ describe('WatchListService', () => {
         createdAt: '2026-04-01T10:00:00.000Z',
       };
 
-      await storageService.replaceData({
+      await replaceCollection(storageService, {
         schemaVersion: CURRENT_SCHEMA_VERSION,
         lastModifiedAt: '2026-04-01T10:00:00.000Z',
         groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
@@ -792,7 +799,7 @@ describe('WatchListService', () => {
         createdAt: '2026-04-01T10:00:00.000Z',
       };
 
-      await storageService.replaceData({
+      await replaceCollection(storageService, {
         schemaVersion: CURRENT_SCHEMA_VERSION,
         lastModifiedAt: '2026-04-01T10:00:00.000Z',
         groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },
@@ -1090,7 +1097,7 @@ describe('WatchListService', () => {
   });
 
   function saveData(data?: { items?: Record<string, Item> }) {
-    return storageService.replaceData({
+    return replaceCollection(storageService, {
       schemaVersion: 3,
       lastModifiedAt: '2026-04-01T10:00:00.000Z',
       groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },

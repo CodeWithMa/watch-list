@@ -9,6 +9,7 @@ import {
   PosterCoverage,
 } from '../../services/import-export.service';
 import { StorageService } from '../../services/storage.service';
+import { groupsOf } from '../../services/storage.test-utils';
 import { DataManagementComponent } from './data-management.component';
 
 const CLEAN_IMPORT: ImportReport = {
@@ -71,7 +72,7 @@ describe('DataManagementComponent', () => {
     await fixture.componentInstance.confirmImport();
     fixture.detectChanges();
 
-    expect(storage.getGroups()[0].name).toBe('Imported in memory');
+    expect(groupsOf(storage)[0].name).toBe('Imported in memory');
     expect(fixture.nativeElement.textContent).toContain('only in this session');
     expect(fixture.nativeElement.textContent).toContain('lost on reload');
     expect(fixture.componentInstance.errorMessage()).toBeNull();

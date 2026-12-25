@@ -13,6 +13,7 @@ import { DetailLookupService } from './detail-lookup.service';
 import { ImageStorageService } from './image-storage.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { CollectionConflictError, StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { TmdbSettingsService } from './tmdb-settings.service';
 import { WatchListService } from './watch-list.service';
 
@@ -61,7 +62,7 @@ describe('DetailLookupService', () => {
       ...fields,
     }));
     await settle(
-      storage.replaceData({
+      replaceCollection(storage, {
         ...createDefaultStorageData(),
         items: Object.fromEntries(items.map((item) => [item.id, item])),
       }),

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { GroupService } from './group.service';
 import { StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { IDBFactory } from 'fake-indexeddb';
 import { Group } from '../models/group.model';
 import { Item } from '../models/item.model';
@@ -281,7 +282,7 @@ describe('GroupService', () => {
   });
 
   function saveData(data?: Partial<ReturnType<StorageService['getData']>>) {
-    return storageService.replaceData({
+    return replaceCollection(storageService, {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       lastModifiedAt: '2026-04-01T10:00:00.000Z',
       groups: {

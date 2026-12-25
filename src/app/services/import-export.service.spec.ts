@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ImportExportService } from './import-export.service';
 import { StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { ImageStorageService } from './image-storage.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { vi, afterEach } from 'vitest';
@@ -22,7 +23,7 @@ describe('import version compatibility', () => {
       });
       const storage = TestBed.inject(StorageService);
       await storage.initialize();
-      await storage.importData({
+      await replaceCollection(storage, {
         ...createDefaultStorageData(),
         items: {
           movie: {
@@ -90,7 +91,7 @@ describe('import version compatibility', () => {
         request.onsuccess = () => resolve(request.result);
       });
       expect(images).toEqual([image]);
-      await expect(storage.replaceData(original)).resolves.toMatchObject({
+      await expect(replaceCollection(storage, original)).resolves.toMatchObject({
         durability: 'persistent',
       });
       database.close();

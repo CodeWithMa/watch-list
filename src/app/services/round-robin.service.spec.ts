@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { RoundRobinService } from './round-robin.service';
 import { WatchListService } from './watch-list.service';
 import { StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { IDBFactory } from 'fake-indexeddb';
 import { hasAiredCurrentEpisode } from '../domain/episode-release';
 import { Item } from '../models/item.model';
@@ -457,7 +458,7 @@ describe('RoundRobinService', () => {
   });
 
   function saveItems(items: Item[]) {
-    return storageService.replaceData({
+    return replaceCollection(storageService, {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       lastModifiedAt: '2026-04-01T10:00:00.000Z',
       groups: { ungrouped: { id: 'ungrouped', name: 'Ungrouped', order: 0 } },

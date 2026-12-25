@@ -5,6 +5,7 @@ import { Group } from '../../models/group.model';
 import { GroupService } from '../../services/group.service';
 import { GroupManagerComponent } from './group-manager.component';
 import { StorageService } from '../../services/storage.service';
+import { groupsOf, replaceCollection } from '../../services/storage.test-utils';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 
 describe('GroupManagerComponent inline delete confirm', () => {
@@ -185,13 +186,13 @@ describe('GroupManagerComponent settled interactions', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(storage.getGroups().map((group) => group.name)).toEqual(['Ungrouped', 'Session group']);
+    expect(groupsOf(storage).map((group) => group.name)).toEqual(['Ungrouped', 'Session group']);
     expect(input.value).toBe('');
     expect(root.querySelector('[role="status"]')?.textContent).toMatch(/session.*lost on reload/i);
     expect(storage.getInMemorySessionSignal()()).toBe(true);
     const reloaded = TestBed.runInInjectionContext(() => new StorageService());
     await reloaded.initialize();
-    expect(reloaded.getGroups().map((group) => group.name)).toEqual(['Ungrouped']);
+    expect(groupsOf(reloaded).map((group) => group.name)).toEqual(['Ungrouped']);
   });
 
   it.each(['create', 'rename', 'delete', 'reorder'] as const)(
@@ -204,7 +205,7 @@ describe('GroupManagerComponent settled interactions', () => {
       TestBed.configureTestingModule({});
       const storage = TestBed.inject(StorageService);
       await storage.initialize();
-      await storage.replaceData({
+      await replaceCollection(storage, {
         ...storage.getData(),
         groups: {
           ...storage.getData().groups,
@@ -285,7 +286,7 @@ describe('GroupManagerComponent settled interactions', () => {
       }
       if (operation === 'delete') expect(storage.getData().groups['films']).toBeUndefined();
       if (operation === 'reorder')
-        expect(storage.getGroups().map((group) => group.id)).toEqual(['films', 'ungrouped']);
+        expect(groupsOf(storage).map((group) => group.id)).toEqual(['films', 'ungrouped']);
       const reloaded = TestBed.runInInjectionContext(() => new StorageService());
       await reloaded.initialize();
       expect(reloaded.getData()).toEqual(storage.getData());

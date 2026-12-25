@@ -4,6 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { Item } from '../../models/item.model';
 import { StorageService } from '../../services/storage.service';
+import { replaceCollection } from '../../services/storage.test-utils';
 import { WatchListService } from '../../services/watch-list.service';
 import { HomeComponent } from '../home/home.component';
 import { WatchActionNoticeComponent } from './watch-action-notice.component';
@@ -19,7 +20,7 @@ describe('Watch action acknowledgment and undo', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const storage = TestBed.inject(StorageService);
     await storage.initialize();
-    await storage.replaceData({
+    await replaceCollection(storage, {
       ...storage.getData(),
       items: {
         series: {

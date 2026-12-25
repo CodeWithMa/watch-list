@@ -35,29 +35,32 @@ describe('Discussion links across screens', () => {
     });
     const storage = TestBed.inject(StorageService);
     await storage.initialize();
-    await storage.importData({
-      ...createDefaultStorageData(),
-      items: {
-        series: {
-          id: 'series',
-          title: 'Dexter Resurrection',
-          type: 'series',
-          status: 'in-progress',
-          groupId: 'ungrouped',
-          createdAt: '2026-01-01',
-          isAdult: false,
-          watchHistory: [],
-          progress: {
-            season: 2,
-            episode: 1,
-            seasons: [
-              { seasonNumber: 2, totalEpisodes: 1 },
-              { seasonNumber: 3, totalEpisodes: 2 },
-            ],
+    await storage.importDataWithImages(
+      {
+        ...createDefaultStorageData(),
+        items: {
+          series: {
+            id: 'series',
+            title: 'Dexter Resurrection',
+            type: 'series',
+            status: 'in-progress',
+            groupId: 'ungrouped',
+            createdAt: '2026-01-01',
+            isAdult: false,
+            watchHistory: [],
+            progress: {
+              season: 2,
+              episode: 1,
+              seasons: [
+                { seasonNumber: 2, totalEpisodes: 1 },
+                { seasonNumber: 3, totalEpisodes: 2 },
+              ],
+            },
           },
         },
       },
-    });
+      [],
+    );
     return {
       storage,
       watch: TestBed.inject(WatchListService),

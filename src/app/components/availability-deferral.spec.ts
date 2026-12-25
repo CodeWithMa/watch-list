@@ -6,6 +6,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { vi } from 'vitest';
 import { HomeComponent } from './home/home.component';
 import { StorageService } from '../services/storage.service';
+import { replaceCollection } from '../services/storage.test-utils';
 import { WatchListService } from '../services/watch-list.service';
 import { createDefaultStorageData } from '../domain/storage-schema';
 import { Item } from '../models/item.model';
@@ -207,7 +208,7 @@ function series(id: string, type: Item['type'] = 'series'): Item {
 }
 
 function saveItems(items: Item[]) {
-  return TestBed.inject(StorageService).replaceData({
+  return replaceCollection(TestBed.inject(StorageService), {
     ...createDefaultStorageData(),
     items: Object.fromEntries(items.map((item) => [item.id, item])),
   });

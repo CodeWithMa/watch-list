@@ -3,6 +3,7 @@ import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { GroupService } from './group.service';
 import { StorageService } from './storage.service';
+import { groupsOf, replaceCollection } from './storage.test-utils';
 import { WatchListService } from './watch-list.service';
 import type { Item } from '../models/item.model';
 import { controlStorageWrites } from './indexeddb-write.test-utils';
@@ -143,7 +144,7 @@ describe('Group and item mutation coexistence', () => {
       items.updateItem(movie.id, { title: 'After' }),
     ]);
     expect(results[0].durability).toBe('session-only');
-    expect(storage.getGroups().map((group) => group.id)).toEqual(['ungrouped']);
+    expect(groupsOf(storage).map((group) => group.id)).toEqual(['ungrouped']);
     expect(storage.getItems().map((item) => [item.title, item.groupId])).toEqual([
       ['After', 'ungrouped'],
       ['Before', 'ungrouped'],
@@ -178,7 +179,7 @@ async function setup(session = false) {
     createdAt: '2026-01-01',
   };
   const target: Item = { ...movie, id: 'target', title: 'Before', groupId: 'ungrouped' };
-  await storage.replaceData({
+  await replaceCollection(storage, {
     ...storage.getData(),
     groups: { ...storage.getData().groups, films: { id: 'films', name: 'Films', order: 1 } },
     items: { movie, target },

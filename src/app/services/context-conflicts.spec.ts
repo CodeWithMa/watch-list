@@ -2,6 +2,7 @@ import { Injector } from '@angular/core';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { CollectionConflictError, StorageService } from './storage.service';
+import { groupsOf, replaceCollection } from './storage.test-utils';
 import { WatchListDatabase } from './watch-list-database.service';
 import { ImportExportService } from './import-export.service';
 import { imagesInvalidated } from './image-invalidation';
@@ -24,7 +25,7 @@ describe('Collection context conflicts', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(['intent', 'replacement', 'raw import', 'posters'])(
+  it.each(['intent', 'import'])(
     'rejects a stale %s writer without overwriting a committed change',
     async (action) => {
       const first = createContext();
@@ -38,20 +39,16 @@ describe('Collection context conflicts', () => {
       const snapshot = stale.getData();
       snapshot.groups['ungrouped'].name = 'Stale writer';
       const write =
-        action === 'replacement'
-          ? stale.replaceData(snapshot)
-          : action === 'raw import'
-            ? stale.importData(snapshot)
-            : action === 'posters'
-              ? stale.importDataWithImages(snapshot, [])
-              : stale.mutate((draft) => {
-                  draft.groups['ungrouped'].name = 'Stale writer';
-                });
+        action === 'import'
+          ? stale.importDataWithImages(snapshot, [])
+          : stale.mutate((draft) => {
+              draft.groups['ungrouped'].name = 'Stale writer';
+            });
       await expect(write).rejects.toBeInstanceOf(CollectionConflictError);
 
       const reloaded = createContext();
       await reloaded.initialize();
-      expect(reloaded.getGroups()[0].name).toBe('First writer');
+      expect(groupsOf(reloaded)[0].name).toBe('First writer');
       expect(stale.getDatabaseErrorSignal()()).toBeNull();
       expect(stale.getInMemorySessionSignal()()).toBe(false);
     },
@@ -72,15 +69,15 @@ describe('Collection context conflicts', () => {
     await expect(edit()).rejects.toThrow(/changed in another/);
     expect(stale.getConflictSignal()()).toBe(true);
     await expect(edit()).rejects.toThrow(/changed in another/);
-    expect(stale.getGroups()[0].name).toBe('Ungrouped');
+    expect(groupsOf(stale)[0].name).toBe('Ungrouped');
 
     await stale.refresh();
     expect(stale.getConflictSignal()()).toBe(false);
-    expect(stale.getGroups()[0].name).toBe('Latest name');
+    expect(groupsOf(stale)[0].name).toBe('Latest name');
     await expect(edit()).resolves.toMatchObject({ durability: 'persistent' });
     const reloaded = createContext();
     await reloaded.initialize();
-    expect(reloaded.getGroups()[0].name).toBe('Latest name');
+    expect(groupsOf(reloaded)[0].name).toBe('Latest name');
   });
 
   it('rejects a portable replacement atomically, retaining posters and preferences until refresh and reconfirmation', async () => {
@@ -136,7 +133,7 @@ describe('Collection context conflicts', () => {
     expect(discussionSettings.exportSettings()).toEqual(originalDiscussionSettings);
     const afterConflict = createContext();
     await afterConflict.initialize();
-    expect(afterConflict.getGroups()[0].name).toBe('External edit');
+    expect(groupsOf(afterConflict)[0].name).toBe('External edit');
 
     await stale.refresh();
     await imports.importData(file);
@@ -146,7 +143,7 @@ describe('Collection context conflicts', () => {
     expect(await images.getUrl('imported-poster')).toBe('blob:poster');
     const afterImport = createContext();
     await afterImport.initialize();
-    expect(afterImport.getGroups()[0].name).toBe('Imported group');
+    expect(groupsOf(afterImport)[0].name).toBe('Imported group');
     await expect(first.mutate(() => undefined)).rejects.toThrow(/changed in another/);
     await afterImport.mutate((draft) => {
       draft.groups['ungrouped'].name = 'After reload';
@@ -164,11 +161,11 @@ describe('Collection context conflicts', () => {
       draft.groups['ungrouped'].name = 'Keep external edit';
     });
     const refreshing = stale.refresh();
-    await expect(stale.replaceData(snapshot)).rejects.toThrow(/refresh/i);
+    await expect(replaceCollection(stale, snapshot)).rejects.toThrow(/refresh/i);
     await refreshing;
     const reloaded = createContext();
     await reloaded.initialize();
-    expect(reloaded.getGroups()[0].name).toBe('Keep external edit');
+    expect(groupsOf(reloaded)[0].name).toBe('Keep external edit');
   });
 
   it('rejects import confirmation during refresh before delayed file preparation can outlive it', async () => {
@@ -203,7 +200,7 @@ describe('Collection context conflicts', () => {
     finishRead(JSON.stringify(createDefaultStorageData()));
     await rejected;
     expect(text).not.toHaveBeenCalled();
-    expect(stale.getGroups()[0].name).toBe('Keep external edit');
+    expect(groupsOf(stale)[0].name).toBe('Keep external edit');
   });
 
   it('invalidates an earlier import confirmation when refresh happens during file preparation', async () => {
@@ -239,7 +236,7 @@ describe('Collection context conflicts', () => {
     await rejected;
     const reloaded = createContext();
     await reloaded.initialize();
-    expect(reloaded.getGroups()[0].name).toBe('Keep external edit');
+    expect(groupsOf(reloaded)[0].name).toBe('Keep external edit');
   });
 
   it('serializes simultaneous writers across independent connections', async () => {
@@ -257,9 +254,7 @@ describe('Collection context conflicts', () => {
     expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
     const reloaded = createContext();
     await reloaded.initialize();
-    expect(reloaded.getGroups()[0].name).toBe(
-      results[0].status === 'fulfilled' ? 'First' : 'Second',
-    );
+    expect(groupsOf(reloaded)[0].name).toBe(results[0].status === 'fulfilled' ? 'First' : 'Second');
   });
 
   it.each(['writer', 'peer'])(
@@ -282,7 +277,7 @@ describe('Collection context conflicts', () => {
         draft.groups['ungrouped'].name = 'Retry after abort';
       });
       await peer.refresh();
-      expect(peer.getGroups()[0].name).toBe('Retry after abort');
+      expect(groupsOf(peer)[0].name).toBe('Retry after abort');
       await peer.mutate((draft) => {
         draft.groups['ungrouped'].name = 'Peer succeeds';
       });
@@ -315,7 +310,7 @@ describe('Collection context conflicts', () => {
     await expect(second.mutate(() => undefined)).rejects.toThrow(/changed in another/);
     const reloaded = createContext();
     await reloaded.initialize();
-    expect(reloaded.getGroups()[0].name).toBe('New name');
+    expect(groupsOf(reloaded)[0].name).toBe('New name');
   });
 
   it('keeps independent session-only edits coherent without claiming shared persistence', async () => {
@@ -330,10 +325,10 @@ describe('Collection context conflicts', () => {
         draft.groups['ungrouped'].name = 'Session edit';
       }),
     ).resolves.toMatchObject({ durability: 'session-only' });
-    expect(second.getGroups()[0].name).toBe('Ungrouped');
+    expect(groupsOf(second)[0].name).toBe('Ungrouped');
     expect(first.getConflictSignal()()).toBe(false);
     await expect(first.refresh()).rejects.toThrow(/Session-only/);
-    expect(first.getGroups()[0].name).toBe('Session edit');
+    expect(groupsOf(first)[0].name).toBe('Session edit');
     expect(first.getInMemorySessionSignal()()).toBe(true);
   });
 });

@@ -7,6 +7,7 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './app';
 import { StorageService } from './services/storage.service';
+import { groupsOf, replaceCollection } from './services/storage.test-utils';
 import { ImageStorageService } from './services/image-storage.service';
 import { CURRENT_SCHEMA_VERSION } from './models/storage.model';
 import { createDefaultStorageData } from './domain/storage-schema';
@@ -150,7 +151,7 @@ describe('App storage warning', () => {
       expect(text).toContain(failure === 'conflict' ? 'Refresh the collection' : 'Invalid command');
       expect(text).not.toContain('was reverted');
       expect(text).not.toContain('saved successfully');
-      expect(storage.getGroups()[0].name).toBe('Ungrouped');
+      expect(groupsOf(storage)[0].name).toBe('Ungrouped');
     },
   );
 
@@ -323,7 +324,7 @@ describe('App storage warning', () => {
       reader.readAsText(blob);
     });
     expect(JSON.parse(json)).toEqual(raw);
-    await expect(storage.replaceData(createDefaultStorageData())).rejects.toThrow(
+    await expect(replaceCollection(storage, createDefaultStorageData())).rejects.toThrow(
       /newer version of Watch List/,
     );
     fixture.detectChanges();
@@ -442,7 +443,7 @@ describe('App storage warning', () => {
 
     const edited = storage.getData();
     edited.groups['session'] = { id: 'session', name: 'Session edit', order: 1 };
-    await storage.replaceData(edited);
+    await replaceCollection(storage, edited);
     fixture.detectChanges();
     expect(warning()).toContain('will be lost on reload');
 

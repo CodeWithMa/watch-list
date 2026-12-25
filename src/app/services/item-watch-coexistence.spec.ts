@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { WatchListService } from './watch-list.service';
 import { controlStorageWrites, holdStorageWrite } from './indexeddb-write.test-utils';
 import { buildItemEditInput, createItemFormValue } from '../domain/item-form';
@@ -111,7 +112,7 @@ describe('Item edits coexisting with settled watch commands', () => {
   it('rebases season fields by season number when the form reorders, adds and removes seasons', async () => {
     const { storage, watch } = await setup();
     const original = storage.getData();
-    await storage.replaceData({
+    await replaceCollection(storage, {
       ...original,
       items: {
         ...original.items,
@@ -366,6 +367,6 @@ async function setup() {
       ],
     },
   };
-  await storage.replaceData({ ...storage.getData(), items: { series } });
+  await replaceCollection(storage, { ...storage.getData(), items: { series } });
   return { storage, watch };
 }

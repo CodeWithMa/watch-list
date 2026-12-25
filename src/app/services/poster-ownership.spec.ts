@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from './storage.service';
+import { groupsOf } from './storage.test-utils';
 import { ImageStorageService } from './image-storage.service';
 import { WatchListService } from './watch-list.service';
 import {
@@ -96,7 +97,7 @@ describe('Committed poster ownership', () => {
     const reloaded = TestBed.runInInjectionContext(() => new StorageService());
     await reloaded.initialize();
     expect(reloaded.getItems()[0].posterId).toBe(posterId);
-    expect(reloaded.getGroups()[0].name).toBe('Before save');
+    expect(groupsOf(reloaded)[0].name).toBe('Before save');
     expect(await images.getUrl(posterId)).toBe('blob:poster');
     vi.mocked(URL.revokeObjectURL).mockClear();
     images.discardDraft(posterId);
@@ -123,7 +124,7 @@ describe('Committed poster ownership', () => {
       await watch.addItem({ ...movie, posterId });
       const reloaded = TestBed.runInInjectionContext(() => new StorageService());
       await reloaded.initialize();
-      expect(reloaded.getGroups()[0].name).toBe('Other window');
+      expect(groupsOf(reloaded)[0].name).toBe('Other window');
       expect(reloaded.getItems()[0].posterId).toBe(posterId);
       expect(await persistentImages().getUrl(posterId)).toBe('blob:poster');
     } finally {

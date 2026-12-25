@@ -4,6 +4,7 @@ import { ImageStorageService } from './image-storage.service';
 import { imageVersion, imagesInvalidated } from './image-invalidation';
 import { TestBed } from '@angular/core/testing';
 import { StorageService } from './storage.service';
+import { replaceCollection } from './storage.test-utils';
 import { CURRENT_SCHEMA_VERSION } from '../models/storage.model';
 import { WatchListDatabase } from './watch-list-database.service';
 import { WatchListService } from './watch-list.service';
@@ -115,7 +116,7 @@ describe('ImageStorageService', () => {
       expect(storage.getInMemorySessionSignal()()).toBe(false);
       const data = storage.getData();
       data.groups['saved'] = { id: 'saved', name: 'Saved', order: 1 };
-      await storage.replaceData(data);
+      await replaceCollection(storage, data);
       const id = await persistImage();
 
       const reloaded = TestBed.runInInjectionContext(() => new StorageService());
@@ -158,7 +159,7 @@ describe('ImageStorageService', () => {
         watchHistory: [],
         posterId: id,
       };
-      await storage.replaceData(data);
+      await replaceCollection(storage, data);
       const fault =
         failure === 'rejected'
           ? vi.spyOn(FakeIDBObjectStore.prototype, 'get').mockImplementationOnce(() => {
@@ -193,14 +194,14 @@ describe('ImageStorageService', () => {
         watchHistory: [],
         posterId: id,
       };
-    await storage.replaceData(data);
+    await replaceCollection(storage, data);
     const images = TestBed.inject(ImageStorageService);
     expect(await images.getUrl('first')).toBeNull();
     expect(await images.getUrl('second')).toBeNull();
     const firstOnly = storage.getData();
     delete firstOnly.items['second'].posterId;
     await storage.importDataWithImages(firstOnly, [{ id: 'first', blob: createImageBlob() }]);
-    await storage.replaceData(data);
+    await replaceCollection(storage, data);
     expect(await images.getUrl('second')).toBeNull();
     expect(await images.getUrl('first')).toBe('blob:mock-url');
     expect(images.unavailablePosters()).toBe(true);
@@ -209,7 +210,7 @@ describe('ImageStorageService', () => {
       delete draft.items['second'];
     });
     expect(images.unavailablePosters()).toBe(false);
-    await storage.replaceData(data);
+    await replaceCollection(storage, data);
     expect(await images.getUrl('second')).toBeNull();
     expect(images.unavailablePosters()).toBe(true);
     await storage.importDataWithImages(data, [
@@ -249,7 +250,7 @@ describe('ImageStorageService', () => {
       watchHistory: [],
       posterId: id,
     };
-    await storage.replaceData(data);
+    await replaceCollection(storage, data);
     const get = FakeIDBObjectStore.prototype.get;
     const fault = vi.spyOn(FakeIDBObjectStore.prototype, 'get').mockImplementation(function (
       this: IDBObjectStore,
@@ -301,7 +302,7 @@ describe('ImageStorageService', () => {
 
     TestBed.inject(WatchListDatabase).close();
 
-    await storage.replaceData(data);
+    await replaceCollection(storage, data);
     expect(await images.getUrl(id)).toBe('blob:mock-url');
     const reloaded = TestBed.runInInjectionContext(() => new StorageService());
     await reloaded.initialize();
