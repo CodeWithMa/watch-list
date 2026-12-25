@@ -73,8 +73,4 @@ export class GroupService {
       data.groups = Object.fromEntries(groups);
     });
   }
-
-  getGroupById(groupId: string) {
-    return this.storageService.getGroups().find((group) => group.id === groupId);
-  }
 }

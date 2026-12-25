@@ -4,6 +4,7 @@ import { afterEach, vi } from 'vitest';
 import { CollectionConflictError, StorageService } from './storage.service';
 import { WatchListDatabase } from './watch-list-database.service';
 import { ImportExportService } from './import-export.service';
+import { imagesInvalidated } from './image-invalidation';
 import { ImageStorageService } from './image-storage.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { BrowserSettingsStorage } from './browser-settings-storage.service';
@@ -128,7 +129,7 @@ describe('Collection context conflicts', () => {
     const file = new File([JSON.stringify(payload)], 'import.json');
     const imports = injector.get(ImportExportService);
     await expect(imports.importData(file)).rejects.toThrow(/changed in another/);
-    images.invalidateAll();
+    imagesInvalidated.next();
     expect(await images.getUrl(originalId)).toBe('blob:poster');
     expect(await images.getUrl('imported-poster')).toBeNull();
     expect(preferences.exportSettings()).toEqual(originalPreferences);

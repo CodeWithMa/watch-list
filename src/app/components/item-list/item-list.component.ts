@@ -14,11 +14,9 @@ import {
 import { statusButtonClass, FilterStatus } from '../../utils/status.utils';
 import { typeButtonClass, FilterType } from '../../utils/type.utils';
 import {
-  SORT_DIRECTIONS,
   SORT_DIRECTION_LABELS,
   SORT_FIELDS,
   SORT_FIELD_LABELS,
-  SortDirection,
   SortField,
   sortItems,
 } from '../../utils/sort.utils';
@@ -172,7 +170,6 @@ export class ItemListComponent {
   readonly itemTypeLabels = ITEM_TYPE_LABELS;
 
   readonly sortFields = SORT_FIELDS;
-  readonly sortDirections = SORT_DIRECTIONS;
   readonly sortFieldLabels = SORT_FIELD_LABELS;
   readonly sortDirectionLabels = SORT_DIRECTION_LABELS;
 
@@ -196,10 +193,6 @@ export class ItemListComponent {
 
   setSortField(field: SortField): void {
     this.itemSortService.setField(field);
-  }
-
-  setSortDirection(direction: SortDirection): void {
-    this.itemSortService.setDirection(direction);
   }
 
   toggleSortDirection(): void {

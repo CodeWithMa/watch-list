@@ -258,7 +258,7 @@ describe('ImageStorageService', () => {
       const request = get.call(this, key);
       if (this.name === 'images')
         request.addEventListener('success', () => {
-          images.invalidateAll();
+          imagesInvalidated.next();
           this.transaction.abort();
         });
       return request;
@@ -540,13 +540,13 @@ describe('ImageStorageService', () => {
     ).rejects.toThrow('browser-supported');
   });
 
-  it('invalidateAll triggers refreshCache and increments version', async () => {
+  it('invalidating all images drops cached URLs and increments the version', async () => {
     const service = TestBed.inject(ImageStorageService);
     const blob = createImageBlob('abc', 'image/png');
     const id = await service.storeFile(blob);
     await service.getUrl(id);
     const before = imageVersion();
-    service.invalidateAll();
+    imagesInvalidated.next();
     await new Promise((r) => setTimeout(r, 0));
     expect(imageVersion()).toBeGreaterThan(before);
     expect(URL.revokeObjectURL).toHaveBeenCalled();

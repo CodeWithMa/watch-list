@@ -105,7 +105,7 @@ describe('normalized collections at domain consumer boundaries', () => {
         episode: 2,
         seasons: [{ seasonNumber: 1, totalEpisodes: 12 }],
       });
-      const history = TestBed.inject(WatchListService).getAllWatchHistory();
+      const history = TestBed.inject(WatchListService).history();
       expect(history).toHaveLength(2);
       const groups = groupHistoryEntries(history);
       expect(groups).toHaveLength(2);
@@ -148,7 +148,7 @@ describe('normalized collections at domain consumer boundaries', () => {
         repairedGroupReferences: 0,
       });
 
-      const history = TestBed.inject(WatchListService).getAllWatchHistory();
+      const history = TestBed.inject(WatchListService).history();
       expect(history.map((entry) => entry.itemId)).toEqual(['movie']);
       expect(storage.getData()).not.toHaveProperty('deletedItems');
     },

@@ -34,7 +34,6 @@ describe('SuggestionSearchService', () => {
   let anilist: { search: ReturnType<typeof vi.fn>; getAnimeDetails: ReturnType<typeof vi.fn> };
   let provider: {
     isEnabled: ReturnType<typeof vi.fn>;
-    isAnyEnabled: ReturnType<typeof vi.fn>;
     getEnabledSources: ReturnType<typeof vi.fn>;
   };
 
@@ -54,7 +53,6 @@ describe('SuggestionSearchService', () => {
     };
     provider = {
       isEnabled: vi.fn(() => true),
-      isAnyEnabled: vi.fn(() => true),
       getEnabledSources: vi.fn(() => ['tmdb', 'jikan', 'anilist']),
     };
 

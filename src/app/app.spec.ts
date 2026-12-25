@@ -1,10 +1,10 @@
-import { DOCUMENT, PLATFORM_ID } from '@angular/core';
+import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { SwUpdate, VersionEvent } from '@angular/service-worker';
 import { IDBFactory } from 'fake-indexeddb';
 import { Subject } from 'rxjs';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './app';
 import { StorageService } from './services/storage.service';
 import { ImageStorageService } from './services/image-storage.service';
@@ -12,13 +12,22 @@ import { CURRENT_SCHEMA_VERSION } from './models/storage.model';
 import { createDefaultStorageData } from './domain/storage-schema';
 import { routes } from './app.routes';
 
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
 describe('App update notification', () => {
   function setup(isEnabled: boolean | null = true) {
     const versionUpdates = new Subject<VersionEvent>();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: PLATFORM_ID, useValue: 'server' },
         ...(isEnabled === null
           ? []
           : [{ provide: SwUpdate, useValue: { isEnabled, versionUpdates } }]),
@@ -117,7 +126,7 @@ describe('App storage warning', () => {
         value: new IDBFactory(),
       });
       TestBed.configureTestingModule({
-        providers: [provideRouter([]), { provide: PLATFORM_ID, useValue: 'server' }],
+        providers: [provideRouter([])],
       });
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const storage = TestBed.inject(StorageService);
@@ -147,7 +156,7 @@ describe('App storage warning', () => {
 
   it('offers a protected Retry screen for a blocked upgrade and loads the existing collection after retry', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: PLATFORM_ID, useValue: 'server' }],
+      providers: [provideRouter([])],
     });
     Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: new IDBFactory() });
     const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -204,7 +213,7 @@ describe('App storage warning', () => {
 
   it('replaces editable routes with a Reload action when another tab upgrades the database', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: PLATFORM_ID, useValue: 'server' }],
+      providers: [provideRouter([])],
     });
     Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: new IDBFactory() });
     const reload = vi.fn();
@@ -242,7 +251,7 @@ describe('App storage warning', () => {
 
   it('keeps incompatible collections behind an actionable message and downloads the original document', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), { provide: PLATFORM_ID, useValue: 'server' }],
+      providers: [provideRouter(routes)],
     });
     Object.defineProperty(globalThis, 'indexedDB', {
       configurable: true,
@@ -365,7 +374,7 @@ describe('App storage warning', () => {
     'explains why a future document containing %s cannot be downloaded losslessly as JSON',
     async (_, createValue) => {
       TestBed.configureTestingModule({
-        providers: [provideRouter([]), { provide: PLATFORM_ID, useValue: 'server' }],
+        providers: [provideRouter([])],
       });
       Object.defineProperty(globalThis, 'indexedDB', {
         configurable: true,
@@ -419,7 +428,7 @@ describe('App storage warning', () => {
     });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: PLATFORM_ID, useValue: 'server' }],
+      providers: [provideRouter([])],
     });
     const storage = TestBed.inject(StorageService);
     await storage.initialize();

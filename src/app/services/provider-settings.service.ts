@@ -51,11 +51,6 @@ export class ProviderSettingsService {
     return this.enabled()[source] ?? true;
   }
 
-  isAnyEnabled(): boolean {
-    const s = this.enabled();
-    return s.tmdb || s.jikan || s.anilist;
-  }
-
   getEnabledSources(): SuggestionSource[] {
     const s = this.enabled();
     return PROVIDER_SOURCES.filter((src) => s[src]);

@@ -393,7 +393,7 @@ describe('Settled watch actions', () => {
               title: action === 'update' && itemSucceeds ? 'Edited' : 'Series',
               progress: { season: watchedSucceeds ? 3 : 1, episode: watchedSucceeds ? 1 : 2 },
             });
-          expect(watch.getAllWatchHistory()).toMatchObject(
+          expect(watch.history()).toMatchObject(
             watchedSucceeds && !deleted ? [{ itemId: 'series', season: 1, episode: 2 }] : [],
           );
           await expectReload(storage);
