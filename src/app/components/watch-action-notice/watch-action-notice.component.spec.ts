@@ -116,7 +116,7 @@ describe('Watch action acknowledgment and undo', () => {
     const { storage, homeButton, undoButton, settled } = await setup();
     homeButton('Pause')!.click();
     await settled('Severance paused');
-    await TestBed.inject(WatchListService).markDropped('series');
+    await TestBed.inject(WatchListService).changeStatus('series', 'dropped');
     undoButton()!.click();
     await settled('can no longer be undone');
     expect(storage.getData().items['series'].status).toBe('dropped');

@@ -22,7 +22,7 @@ import {
 } from '../../domain/episode-release';
 import { WatchActionNoticeService } from '../watch-action-notice/watch-action-notice.service';
 
-type QuickAction = 'watched' | 'started' | 'paused' | 'dropped';
+type QuickAction = 'watched' | 'in-progress' | 'paused' | 'dropped';
 
 @Component({
   selector: 'app-item-view',
@@ -203,7 +203,7 @@ export class ItemViewComponent {
   > = {
     'not-started': [
       { label: 'Mark Watched', action: 'watched' },
-      { label: 'Start', action: 'started' },
+      { label: 'Start', action: 'in-progress' },
       { label: 'Drop', action: 'dropped' },
     ],
     'in-progress': [
@@ -212,11 +212,11 @@ export class ItemViewComponent {
       { label: 'Drop', action: 'dropped' },
     ],
     paused: [
-      { label: 'Resume', action: 'started' },
+      { label: 'Resume', action: 'in-progress' },
       { label: 'Drop', action: 'dropped' },
     ],
-    completed: [{ label: 'Start', action: 'started' }],
-    dropped: [{ label: 'Start', action: 'started' }],
+    completed: [{ label: 'Start', action: 'in-progress' }],
+    dropped: [{ label: 'Start', action: 'in-progress' }],
   };
 
   readonly paramMap = toSignal(this.route.paramMap);
@@ -288,12 +288,10 @@ export class ItemViewComponent {
 
     return this.notices.run(
       this.actions,
-      () => {
-        if (action === 'watched') return this.watchListService.markWatched(item.id);
-        if (action === 'started') return this.watchListService.markStarted(item.id);
-        if (action === 'paused') return this.watchListService.markPaused(item.id);
-        return this.watchListService.markDropped(item.id);
-      },
+      () =>
+        action === 'watched'
+          ? this.watchListService.markWatched(item.id)
+          : this.watchListService.changeStatus(item.id, action),
       'Could not save the watch action.',
     );
   }

@@ -1,16 +1,12 @@
-import { Injector } from '@angular/core';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { createDefaultStorageData } from '../domain/storage-schema';
 import { StorageService } from './storage.service';
-import { CollectionConflictError, CollectionStore } from './collection-store.service';
-import { groupsOf } from './storage.test-utils';
+import { CollectionConflictError } from './collection-store.service';
+import { groupsOf, openTab } from './storage.test-utils';
 import { ImageStorageService } from './image-storage.service';
 import { ImportExportService } from './import-export.service';
 import { ProviderSettingsService } from './provider-settings.service';
-import { BrowserSettingsStorage } from './browser-settings-storage.service';
-import { DiscussionSettingsService } from './discussion-settings.service';
-import { WatchListDatabase } from './watch-list-database.service';
 import { WatchListService } from './watch-list.service';
 
 describe('Poster persistence context conflicts', () => {
@@ -182,19 +178,7 @@ describe('Poster persistence context conflicts', () => {
 });
 
 function createPosterContext() {
-  const injector = Injector.create({
-    providers: [
-      StorageService,
-      WatchListDatabase,
-      CollectionStore,
-      ImageStorageService,
-      WatchListService,
-      ImportExportService,
-      ProviderSettingsService,
-      DiscussionSettingsService,
-      BrowserSettingsStorage,
-    ],
-  });
+  const injector = openTab();
   return {
     storage: injector.get(StorageService),
     images: injector.get(ImageStorageService),

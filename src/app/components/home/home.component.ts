@@ -59,7 +59,7 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
               <app-item-card [item]="series" />
               <div class="flex flex-wrap justify-center gap-2 mt-3">
                 <button
-                  (click)="markItem(nextSeries, 'watched')"
+                  (click)="runAction(series.id, 'watched')"
                   [disabled]="actions.busy()"
                   class="btn btn-sm btn-primary"
                 >
@@ -74,14 +74,14 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                   Not available yet
                 </button>
                 <button
-                  (click)="markItem(nextSeries, 'paused')"
+                  (click)="runAction(series.id, 'paused')"
                   [disabled]="actions.busy()"
                   class="btn btn-sm"
                 >
                   Pause
                 </button>
                 <button
-                  (click)="markItem(nextSeries, 'dropped')"
+                  (click)="runAction(series.id, 'dropped')"
                   [disabled]="actions.busy()"
                   class="btn btn-sm"
                 >
@@ -165,21 +165,21 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
               <app-item-card [item]="movie" />
               <div class="flex flex-wrap justify-center gap-2 mt-3">
                 <button
-                  (click)="markItem(nextMovie, 'watched')"
+                  (click)="runAction(movie.id, 'watched')"
                   [disabled]="actions.busy()"
                   class="btn btn-sm btn-primary"
                 >
                   Mark Watched
                 </button>
                 <button
-                  (click)="markItem(nextMovie, 'paused')"
+                  (click)="runAction(movie.id, 'paused')"
                   [disabled]="actions.busy()"
                   class="btn btn-sm"
                 >
                   Pause
                 </button>
                 <button
-                  (click)="markItem(nextMovie, 'dropped')"
+                  (click)="runAction(movie.id, 'dropped')"
                   [disabled]="actions.busy()"
                   class="btn btn-sm"
                 >
@@ -221,18 +221,10 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                   >
                 </div>
                 <div class="flex shrink-0 gap-2">
-                  <button
-                    (click)="startBacklogItem(item.id)"
-                    [disabled]="actions.busy()"
-                    class="btn btn-sm"
-                  >
+                  <button (click)="start(item.id)" [disabled]="actions.busy()" class="btn btn-sm">
                     Add to currently watching
                   </button>
-                  <button
-                    (click)="dropBacklogItem(item.id)"
-                    [disabled]="actions.busy()"
-                    class="btn btn-sm"
-                  >
+                  <button (click)="drop(item.id)" [disabled]="actions.busy()" class="btn btn-sm">
                     Drop
                   </button>
                 </div>
@@ -268,18 +260,10 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                   >
                 </div>
                 <div class="flex shrink-0 gap-2">
-                  <button
-                    (click)="resumePausedItem(item.id)"
-                    [disabled]="actions.busy()"
-                    class="btn btn-sm"
-                  >
+                  <button (click)="start(item.id)" [disabled]="actions.busy()" class="btn btn-sm">
                     Resume
                   </button>
-                  <button
-                    (click)="dropPausedItem(item.id)"
-                    [disabled]="actions.busy()"
-                    class="btn btn-sm"
-                  >
+                  <button (click)="drop(item.id)" [disabled]="actions.busy()" class="btn btn-sm">
                     Drop
                   </button>
                 </div>
@@ -380,46 +364,31 @@ export class HomeComponent {
     () => this.watchListService.inProgressSeries().length > 0,
   );
 
-  markItem(
-    getter: () => Item | null | undefined,
-    action: 'watched' | 'completed' | 'dropped' | 'paused',
-  ) {
-    const item = getter();
-    if (!item) return;
+  runAction(itemId: string, action: 'watched' | 'paused' | 'dropped') {
     return this.notices.run(
       this.actions,
-      () => {
-        if (action === 'watched') return this.watchListService.markWatched(item.id);
-        if (action === 'completed') return this.watchListService.markCompleted(item.id);
-        if (action === 'dropped') return this.watchListService.markDropped(item.id);
-        return this.watchListService.markPaused(item.id);
-      },
+      () =>
+        action === 'watched'
+          ? this.watchListService.markWatched(itemId)
+          : this.watchListService.changeStatus(itemId, action),
       'Could not save the watch action.',
     );
   }
 
-  startBacklogItem(itemId: string) {
+  start(itemId: string) {
     return this.notices.run(
       this.actions,
-      () => this.watchListService.markStarted(itemId),
+      () => this.watchListService.changeStatus(itemId, 'in-progress'),
       'Could not start the item.',
     );
   }
 
-  dropBacklogItem(itemId: string) {
+  drop(itemId: string) {
     return this.notices.run(
       this.actions,
-      () => this.watchListService.markDropped(itemId),
+      () => this.watchListService.changeStatus(itemId, 'dropped'),
       'Could not drop the item.',
     );
-  }
-
-  resumePausedItem(itemId: string) {
-    return this.startBacklogItem(itemId);
-  }
-
-  dropPausedItem(itemId: string) {
-    return this.dropBacklogItem(itemId);
   }
 
   private visibleNewestFirst(status: ItemStatus) {

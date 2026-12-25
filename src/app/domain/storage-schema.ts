@@ -1,92 +1,9 @@
 import { z } from 'zod';
 import { DEFAULT_GROUP_ID } from './item.constants';
+import { GroupSchema, ItemSchema } from './item-schema';
 import { CURRENT_SCHEMA_VERSION, StorageData } from '../models/storage.model';
 import { Group } from '../models/group.model';
 import { Item } from '../models/item.model';
-
-const PositiveIntegerSchema = z.number().int().positive();
-const ItemTypeSchema = z.enum(['series', 'movie', 'ova', 'ona']);
-const NonblankStringSchema = z.string().refine((value) => value.trim().length > 0);
-const DateSchema = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })]);
-
-const SeasonInfoSchema = z.object({
-  seasonNumber: PositiveIntegerSchema,
-  totalEpisodes: PositiveIntegerSchema.optional(),
-  snoozeCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
-  firstEpisodeAirDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
-});
-
-const SeriesProgressSchema = z
-  .object({
-    season: PositiveIntegerSchema,
-    episode: PositiveIntegerSchema,
-    seasons: z.array(SeasonInfoSchema),
-  })
-  .refine(
-    (data) => {
-      const seen = new Set<number>();
-      return data.seasons.every((s) => {
-        if (seen.has(s.seasonNumber)) return false;
-        seen.add(s.seasonNumber);
-        return true;
-      });
-    },
-    { message: 'Duplicate season numbers in seasons array' },
-  );
-
-const WatchHistoryEntrySchema = z.object({
-  date: DateSchema,
-  season: PositiveIntegerSchema.optional(),
-  episode: PositiveIntegerSchema.optional(),
-  recommendedId: NonblankStringSchema.optional(),
-});
-
-const ItemStatusSchema = z.enum(['not-started', 'in-progress', 'paused', 'completed', 'dropped']);
-
-const StatusChangeSchema = z.object({
-  status: ItemStatusSchema,
-  date: DateSchema,
-  recommended: z.literal(true).optional(),
-});
-
-const ItemDetailsSchema = z.object({
-  source: z.enum(['tmdb', 'jikan', 'anilist']),
-  id: PositiveIntegerSchema,
-  year: z.number().int().optional(),
-  runtimeMinutes: PositiveIntegerSchema.optional(),
-  genres: z.array(NonblankStringSchema),
-});
-
-const ItemSchema = z.object({
-  id: NonblankStringSchema,
-  type: ItemTypeSchema,
-  title: NonblankStringSchema,
-  groupId: z.string(),
-  status: ItemStatusSchema,
-  progress: SeriesProgressSchema.optional(),
-  availabilityDeferral: z
-    .object({
-      season: PositiveIntegerSchema,
-      episode: PositiveIntegerSchema,
-      until: z.iso.datetime({ offset: true }),
-    })
-    .optional(),
-  watchHistory: z.array(WatchHistoryEntrySchema),
-  statusHistory: z.array(StatusChangeSchema).optional(),
-  createdAt: DateSchema,
-  posterId: z.string().optional(),
-  isAdult: z.boolean(),
-  details: ItemDetailsSchema.optional(),
-});
-
-const GroupSchema = z.object({
-  id: NonblankStringSchema,
-  name: z.string(),
-  order: z.number(),
-});
 
 // external: z.record discards __proto__ before recovery can count it.
 const UntrustedRecordsSchema = z.custom<Record<string, unknown>>(isRecord);

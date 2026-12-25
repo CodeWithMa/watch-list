@@ -1,11 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { Injector } from '@angular/core';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, vi } from 'vitest';
 import { StorageService } from '../services/storage.service';
-import { CollectionStore } from '../services/collection-store.service';
-import { groupsOf } from '../services/storage.test-utils';
-import { WatchListDatabase } from '../services/watch-list-database.service';
+import { groupsOf, openTab } from '../services/storage.test-utils';
 import { GroupManagerComponent } from './group-manager/group-manager.component';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -31,9 +28,7 @@ describe('Conflict recovery interactions', () => {
   it('preserves a group name through a conflict, refresh, and deliberate retry', async () => {
     const storage = TestBed.inject(StorageService);
     await storage.initialize();
-    const external = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    }).get(StorageService);
+    const external = openTab().get(StorageService);
     await external.initialize();
     const fixture = TestBed.createComponent(GroupManagerComponent);
     fixture.detectChanges();
@@ -110,9 +105,7 @@ describe('Conflict recovery interactions', () => {
         progress: { season: 1, episode: 1, seasons: [{ seasonNumber: 1, totalEpisodes: 10 }] },
       };
     });
-    const external = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    }).get(StorageService);
+    const external = openTab().get(StorageService);
     await external.initialize();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(ItemDetailComponent);
@@ -180,9 +173,7 @@ describe('Conflict recovery interactions', () => {
         progress: { season: 1, episode: 1, seasons: [{ seasonNumber: 1, totalEpisodes: 10 }] },
       };
     });
-    const external = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    }).get(StorageService);
+    const external = openTab().get(StorageService);
     await external.initialize();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(ItemDetailComponent);
@@ -243,9 +234,7 @@ describe('Conflict recovery interactions', () => {
         progress: { season: 1, episode: 1, seasons: [{ seasonNumber: 1, totalEpisodes: 10 }] },
       };
     });
-    const external = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    }).get(StorageService);
+    const external = openTab().get(StorageService);
     await external.initialize();
     const fixture = TestBed.createComponent<HomeComponent | ItemViewComponent>(component);
     fixture.detectChanges();
@@ -274,9 +263,7 @@ describe('Conflict recovery interactions', () => {
   it('retains the selected import for refresh, review, and reconfirmation after conflict', async () => {
     const storage = TestBed.inject(StorageService);
     await storage.initialize();
-    const external = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    }).get(StorageService);
+    const external = openTab().get(StorageService);
     await external.initialize();
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();
@@ -317,9 +304,7 @@ describe('Conflict recovery interactions', () => {
     });
     const storage = TestBed.inject(StorageService);
     await storage.initialize();
-    const external = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    }).get(StorageService);
+    const external = openTab().get(StorageService);
     await external.initialize();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(AddItemComponent);
@@ -359,9 +344,7 @@ describe('Conflict recovery interactions', () => {
     await storage.mutate((draft) => {
       draft.groups['films'] = { id: 'films', name: 'Films', order: 1 };
     });
-    const external = Injector.create({
-      providers: [StorageService, WatchListDatabase, CollectionStore],
-    }).get(StorageService);
+    const external = openTab().get(StorageService);
     await external.initialize();
     const fixture = TestBed.createComponent(GroupManagerComponent);
     fixture.detectChanges();
