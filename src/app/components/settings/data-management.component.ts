@@ -122,6 +122,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   private readonly importExport = inject(ImportExportService);
   readonly refreshing = inject(StorageService).getRefreshingSignal();
   private errorTimeout: ReturnType<typeof setTimeout> | undefined;
+  private successTimeout: ReturnType<typeof setTimeout> | undefined;
 
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
@@ -135,21 +136,22 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     clearTimeout(this.errorTimeout);
+    clearTimeout(this.successTimeout);
   }
 
   async exportData(): Promise<void> {
     this.setError(null);
-    this.successMessage.set(null);
+    this.setSuccess(null);
     try {
       const posters = await this.importExport.exportData();
       if (posters.unavailable || posters.omittedIds.length) {
-        this.successMessage.set(
+        this.setSuccess(
           `Metadata exported with ${posters.included} poster image(s) included; ${posters.omittedIds.length} unavailable poster(s) omitted. This is not a complete poster backup.${posters.unavailable ? ' Poster storage could not be read.' : ''}`,
+          true,
         );
         return;
       }
-      this.successMessage.set('Data exported successfully');
-      setTimeout(() => this.successMessage.set(null), 3000);
+      this.setSuccess('Data exported successfully');
     } catch {
       this.setError('Failed to export data');
     }
@@ -157,12 +159,11 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
   async exportRecoveryBackup(key: string): Promise<void> {
     this.setError(null);
-    this.successMessage.set(null);
+    this.setSuccess(null);
 
     try {
       await this.importExport.exportRecoveryBackup(key);
-      this.successMessage.set('Recovery backup exported successfully');
-      setTimeout(() => this.successMessage.set(null), 3000);
+      this.setSuccess('Recovery backup exported successfully');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to export recovery backup';
       this.setError(message);
@@ -187,7 +188,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     }
 
     this.setError(null);
-    this.successMessage.set(null);
+    this.setSuccess(null);
     this.pendingImportFile.set(file);
     input.value = '';
   }
@@ -203,14 +204,13 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     }
 
     this.setError(null);
-    this.successMessage.set(null);
+    this.setSuccess(null);
     this.importInProgress.set(true);
     let retainFile = false;
 
     try {
       const report = await this.importExport.importData(file);
-      this.successMessage.set(describeImportResult(report));
-      setTimeout(() => this.successMessage.set(null), 3000);
+      this.setSuccess(describeImportResult(report));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to import data';
       retainFile = error instanceof CollectionConflictError;
@@ -226,6 +226,14 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
   private clearPendingImportIfStill(file: File) {
     if (this.pendingImportFile() === file) this.pendingImportFile.set(null);
+  }
+
+  private setSuccess(message: string | null, persistent = false) {
+    clearTimeout(this.successTimeout);
+    this.successMessage.set(message);
+    if (message && !persistent) {
+      this.successTimeout = setTimeout(() => this.successMessage.set(null), 3000);
+    }
   }
 
   private setError(message: string | null, persistent = false) {
