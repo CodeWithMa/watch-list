@@ -4,7 +4,7 @@ import { daysBetween, toLocalDateKey, toLocalDateKeyFromISO } from '../utils/dat
 import { isEpisodicType } from '../domain/item.constants';
 import { mergeGenres } from '../domain/genres';
 import { startsSitting } from '../domain/sitting';
-import { findViewerType } from '../domain/viewer-type';
+import { VIEWER_TYPE_DAYS, findViewerType } from '../domain/viewer-type';
 import { ItemStatus, ReadonlyItem } from '../models/item.model';
 
 function emptyStatusCounts(): Record<ItemStatus, number> {
@@ -29,7 +29,6 @@ function summarizeRecommendations(items: readonly ReadonlyItem[]) {
 }
 
 const TOP_GENRE_COUNT = 5;
-const VIEWER_TYPE_DAYS = 90;
 
 function summarizeWatchTime(items: readonly ReadonlyItem[]) {
   let totalMinutes = 0;

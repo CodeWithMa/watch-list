@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { ViewerType } from '../../../domain/viewer-type';
+import { VIEWER_TYPE_DAYS, ViewerType } from '../../../domain/viewer-type';
 
 type FoundType = Extract<ViewerType, { kind: 'type' }>;
 type When = NonNullable<FoundType['when']>;
@@ -25,7 +25,7 @@ function plural(count: number, one: string, many: string) {
 function describeHow(how: FoundType['how']) {
   switch (how.name) {
     case 'Binger':
-      return `${how.binges} of ${plural(how.sittings, 'sitting', 'sittings')} had 3 or more episodes`;
+      return `${how.binges} of ${plural(how.sittings, 'sitting', 'sittings')} had 3 or more episodes of one title`;
     case 'Explorer':
       return `${how.discoveries} of ${how.watches} watches were a movie or a first episode`;
     case 'Regular':
@@ -71,12 +71,13 @@ function describe(viewerType: ViewerType) {
         {{ text().numbers }}
       </p>
       <p class="m-0 mt-1 text-xs text-light-font-muted dark:text-dark-font-muted">
-        Covers the last 90 days
+        Covers the last {{ periodDays }} days
       </p>
     </div>
   `,
 })
 export class StatsViewerTypeComponent {
   readonly viewerType = input.required<ViewerType>();
+  readonly periodDays = VIEWER_TYPE_DAYS;
   readonly text = computed(() => describe(this.viewerType()));
 }

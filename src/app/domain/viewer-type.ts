@@ -3,6 +3,7 @@ import { toLocalDateKey } from '../utils/date.utils';
 import { isEpisodicType } from './item.constants';
 import { startsAfterGap, startsSitting } from './sitting';
 
+export const VIEWER_TYPE_DAYS = 90;
 const WATCHES_NEEDED = 20;
 const DAYS_NEEDED = 7;
 const BURST_GAP_MS = 5 * 60 * 1000;
@@ -41,10 +42,30 @@ function strongest<T extends { score: number }>(candidates: T[]) {
     .at(0);
 }
 
+interface Watch {
+  date: string;
+  itemId: string;
+  startsEpisode: boolean;
+}
+
+function countBinges(watches: Watch[]) {
+  const sorted = [...watches].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const sittings: Map<string, number>[] = [];
+  for (const [index, { itemId, startsEpisode }] of sorted.entries()) {
+    if (startsSitting(sorted, index)) sittings.push(new Map());
+    const episodes = sittings[sittings.length - 1];
+    if (startsEpisode) episodes.set(itemId, (episodes.get(itemId) ?? 0) + 1);
+  }
+  const binges = sittings.filter((episodes) =>
+    [...episodes.values()].some((count) => count >= BINGE_EPISODES),
+  );
+  return { binges: binges.length, sittings: sittings.length };
+}
+
 function collectWatches(items: readonly ReadonlyItem[], start: Date, end: Date) {
+  const watches: Watch[] = [];
   const watchedAt: Date[] = [];
   const burstStarts: Date[] = [];
-  const sittings: number[] = [];
   const seriesByWeek = new Map<string, Set<string>>();
   let discoveries = 0;
 
@@ -63,10 +84,13 @@ function collectWatches(items: readonly ReadonlyItem[], start: Date, end: Date) 
 
       const startsBurst = startsAfterGap(inPeriod, index, BURST_GAP_MS);
       if (startsBurst) burstStarts.push(date);
+      watches.push({
+        date: entry.date,
+        itemId: item.id,
+        startsEpisode: episodic && startsBurst,
+      });
       if (!episodic) continue;
 
-      if (startsSitting(inPeriod, index)) sittings.push(0);
-      if (startsBurst) sittings[sittings.length - 1]++;
       const week = localWeekKey(date);
       seriesByWeek.set(week, (seriesByWeek.get(week) ?? new Set<string>()).add(item.id));
     }
@@ -74,7 +98,7 @@ function collectWatches(items: readonly ReadonlyItem[], start: Date, end: Date) 
   return {
     watchedAt,
     burstStarts,
-    sittings,
+    ...countBinges(watches),
     discoveries,
     seriesPerWeek: median([...seriesByWeek.values()].map((series) => series.size)),
   };
@@ -96,7 +120,7 @@ function findWhen(burstStarts: Date[]) {
 }
 
 export function findViewerType(items: readonly ReadonlyItem[], start: Date, end: Date) {
-  const { watchedAt, burstStarts, sittings, discoveries, seriesPerWeek } = collectWatches(
+  const { watchedAt, burstStarts, binges, sittings, discoveries, seriesPerWeek } = collectWatches(
     items,
     start,
     end,
@@ -111,14 +135,13 @@ export function findViewerType(items: readonly ReadonlyItem[], start: Date, end:
     };
   }
 
-  const binges = sittings.filter((episodes) => episodes >= BINGE_EPISODES).length;
   const how =
     strongest([
       {
         name: 'Binger' as const,
         binges,
-        sittings: sittings.length,
-        score: (binges * 3) / sittings.length,
+        sittings,
+        score: (binges * 3) / sittings,
       },
       { name: 'Juggler' as const, seriesPerWeek, score: seriesPerWeek / JUGGLED_SERIES },
       { name: 'Explorer' as const, discoveries, watches, score: (discoveries * 3) / watches },

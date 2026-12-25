@@ -39,13 +39,13 @@ describe('StatsViewerTypeComponent', () => {
       { name: 'Weekend', percent: 60, score: 1 },
       { name: 'Binger', binges: 4, sittings: 12, score: 1 },
       'Weekend Binger',
-      '60% on weekends · 4 of 12 sittings had 3 or more episodes',
+      '60% on weekends · 4 of 12 sittings had 3 or more episodes of one title',
     ],
     [
       undefined,
       { name: 'Binger', binges: 1, sittings: 1, score: 3 },
       'Binger',
-      '1 of 1 sitting had 3 or more episodes',
+      '1 of 1 sitting had 3 or more episodes of one title',
     ],
     [
       undefined,

@@ -158,6 +158,27 @@ describe('findViewerType', () => {
     expect(typeOf(evenings).how).toEqual({ name: 'Regular', watches: 21, days: 7 });
   });
 
+  it('counts movies as sittings, so one binge does not outweigh them', () => {
+    const evening = series([18, 19, 20].map((hour) => at(80, hour)));
+
+    expect(typeOf([evening, ...movies(times(60, (day) => at(day)))]).how).toMatchObject({
+      name: 'Explorer',
+      discoveries: 60,
+      watches: 63,
+    });
+  });
+
+  it('counts an evening with several titles as one sitting', () => {
+    const others = [15, 16].map((hour) => series(times(10, (day) => at(day, hour))));
+    const binged = series([...binges(8), at(8), at(9)]);
+
+    expect(typeOf([binged, ...others]).how).toMatchObject({
+      name: 'Binger',
+      binges: 8,
+      sittings: 10,
+    });
+  });
+
   it('judges a sitting that crosses the period start by its entries inside the period', () => {
     const rest = [...binges(3, 1), at(3, 15), ...times(8, (day) => at(4 + day))];
     const crossing = [at(0, -1), at(0, 0), at(0, 1)];
@@ -217,7 +238,9 @@ describe('findViewerType', () => {
   ])('picks %s', (_, movieCount, expected) => {
     const binger = series([...binges(4), ...times(8, (day) => at(4 + day))]);
 
-    expect(typeOf([binger, ...movies(weekdays(movieCount))]).how.name).toBe(expected);
+    expect(typeOf([binger, ...movies(times(movieCount, (day) => at(day)))]).how.name).toBe(
+      expected,
+    );
   });
 
   it('reads a newest-first history like an oldest-first one', () => {
