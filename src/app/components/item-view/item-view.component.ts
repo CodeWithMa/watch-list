@@ -22,7 +22,7 @@ import {
 } from '../../domain/episode-release';
 import { WatchActionNoticeService } from '../watch-action-notice/watch-action-notice.service';
 
-type QuickAction = 'watched' | ItemStatus;
+type QuickAction = 'watched' | 'in-progress' | 'paused' | 'dropped';
 
 @Component({
   selector: 'app-item-view',
