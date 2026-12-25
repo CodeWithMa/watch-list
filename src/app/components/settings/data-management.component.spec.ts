@@ -522,6 +522,42 @@ describe('DataManagementComponent', () => {
     expect(component.errorMessage()).toBeNull();
   });
 
+  it('keeps an import message for its full three seconds after an earlier export', async () => {
+    vi.useFakeTimers();
+    configure();
+    vi.mocked(TestBed.inject(ImportExportService).exportData).mockResolvedValue({
+      included: 0,
+      omittedIds: [],
+      unavailable: false,
+    });
+    const component = TestBed.createComponent(DataManagementComponent).componentInstance;
+
+    await component.exportData();
+    vi.advanceTimersByTime(2000);
+    component.pendingImportFile.set(jsonFile());
+    await component.confirmImport();
+    vi.advanceTimersByTime(2999);
+
+    expect(component.successMessage()).toBe('Data imported successfully');
+    vi.advanceTimersByTime(1);
+    expect(component.successMessage()).toBeNull();
+  });
+
+  it('keeps an incomplete export message visible after an earlier success', async () => {
+    vi.useFakeTimers();
+    configure();
+    vi.mocked(TestBed.inject(ImportExportService).exportData)
+      .mockResolvedValueOnce({ included: 0, omittedIds: [], unavailable: false })
+      .mockResolvedValueOnce({ included: 0, omittedIds: ['missing'], unavailable: false });
+    const component = TestBed.createComponent(DataManagementComponent).componentInstance;
+
+    await component.exportData();
+    await component.exportData();
+    vi.advanceTimersByTime(10_000);
+
+    expect(component.successMessage()).toContain('not a complete poster backup');
+  });
+
   it('clears recovery backups when loading them fails', async () => {
     configure();
     const exportService = TestBed.inject(ImportExportService);
