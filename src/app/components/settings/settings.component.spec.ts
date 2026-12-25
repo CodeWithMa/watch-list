@@ -12,6 +12,8 @@ describe('SettingsComponent', () => {
     await TestBed.inject(StorageService).initialize();
   });
 
+  afterEach(() => localStorage.clear());
+
   it('places About section at the bottom of the page', () => {
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();

@@ -4,6 +4,7 @@ import { ProviderPreferencesComponent } from './provider-preferences.component';
 
 describe('ProviderPreferencesComponent', () => {
   beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
 
   function render() {
     const fixture = TestBed.createComponent(ProviderPreferencesComponent);
