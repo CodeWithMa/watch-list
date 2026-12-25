@@ -1,5 +1,5 @@
-import { Injectable, signal, effect, inject, PLATFORM_ID, OnDestroy } from '@angular/core';
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { Injectable, signal, effect, inject, OnDestroy } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { BrowserSettingsStorage } from './browser-settings-storage.service';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -11,13 +11,12 @@ const THEMES: Theme[] = ['system', 'light', 'dark'];
 })
 export class ThemeService implements OnDestroy {
   private readonly STORAGE_KEY = 'theme';
-  private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
   private readonly settingsStorage = inject(BrowserSettingsStorage);
 
   theme = signal<Theme>('system');
 
-  private mediaQuery: MediaQueryList | null = null;
+  private readonly mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
   private readonly mediaQueryListener = () => {
     if (this.theme() === 'system') {
       this.applyTheme();
@@ -25,16 +24,13 @@ export class ThemeService implements OnDestroy {
   };
 
   constructor() {
-    if (isPlatformBrowser(this.platformId)) {
-      const raw = this.settingsStorage.read(this.STORAGE_KEY);
-      const stored = THEMES.find((theme) => theme === raw);
-      if (stored) {
-        this.theme.set(stored);
-      }
-
-      this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      this.mediaQuery.addEventListener('change', this.mediaQueryListener);
+    const raw = this.settingsStorage.read(this.STORAGE_KEY);
+    const stored = THEMES.find((theme) => theme === raw);
+    if (stored) {
+      this.theme.set(stored);
     }
+
+    this.mediaQuery.addEventListener('change', this.mediaQueryListener);
 
     effect(() => {
       this.applyTheme();
@@ -43,9 +39,7 @@ export class ThemeService implements OnDestroy {
 
   setTheme(newTheme: Theme): void {
     this.theme.set(newTheme);
-    if (isPlatformBrowser(this.platformId)) {
-      this.settingsStorage.write(this.STORAGE_KEY, newTheme);
-    }
+    this.settingsStorage.write(this.STORAGE_KEY, newTheme);
   }
 
   cycleTheme(): void {
@@ -54,18 +48,14 @@ export class ThemeService implements OnDestroy {
   }
 
   private applyTheme(): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-
     const currentTheme = this.theme();
     const isDark =
-      currentTheme === 'dark' || (currentTheme === 'system' && this.mediaQuery?.matches);
+      currentTheme === 'dark' || (currentTheme === 'system' && this.mediaQuery.matches);
 
     this.document.documentElement.classList.toggle('dark', isDark);
   }
 
   ngOnDestroy(): void {
-    this.mediaQuery?.removeEventListener('change', this.mediaQueryListener);
+    this.mediaQuery.removeEventListener('change', this.mediaQueryListener);
   }
 }

@@ -239,35 +239,12 @@ function migrateStorageData(data: StorageEnvelope) {
         delete progress['totalSeasons'];
       }
     }
-    migrated.schemaVersion = 3;
-  }
-
-  if (migrated.schemaVersion < 4) {
-    migrated.schemaVersion = 4;
-  }
-
-  if (migrated.schemaVersion < 5) {
-    for (const item of itemRecords()) {
-      if (!('posterPath' in item)) {
-        Object.assign(item, { posterPath: undefined });
-      }
-    }
-    migrated.schemaVersion = 5;
   }
 
   if (migrated.schemaVersion < 6) {
     for (const item of itemRecords()) {
       delete item['posterPath'];
     }
-    migrated.schemaVersion = 6;
-  }
-
-  if (migrated.schemaVersion < 7) {
-    migrated.schemaVersion = 7;
-  }
-
-  if (migrated.schemaVersion < 8) {
-    migrated.schemaVersion = 8;
   }
 
   if (migrated.schemaVersion < 9) {
@@ -276,33 +253,9 @@ function migrateStorageData(data: StorageEnvelope) {
         item['isAdult'] = false;
       }
     }
-    migrated.schemaVersion = 9;
   }
 
-  if (migrated.schemaVersion < 10) {
-    migrated.schemaVersion = 10;
-  }
-
-  if (migrated.schemaVersion < 11) {
-    migrated.schemaVersion = 11;
-  }
-
-  if (migrated.schemaVersion < 12) {
-    migrated.schemaVersion = 12;
-  }
-
-  if (migrated.schemaVersion < 13) {
-    migrated.schemaVersion = 13;
-  }
-
-  if (migrated.schemaVersion < 14) {
-    migrated.schemaVersion = 14;
-  }
-
-  if (migrated.schemaVersion < 15) {
-    migrated.schemaVersion = 15;
-  }
-
+  migrated.schemaVersion = CURRENT_SCHEMA_VERSION;
   return migrated;
 }
 

@@ -99,10 +99,6 @@ export class ImageStorageService {
     );
   }
 
-  invalidateAll() {
-    imagesInvalidated.next();
-  }
-
   private async ensureWritable() {
     this.storageService.assertWritable();
     await this.storageService.initialize();

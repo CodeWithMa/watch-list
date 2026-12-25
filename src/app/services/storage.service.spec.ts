@@ -115,7 +115,7 @@ describe('StorageService', () => {
       expect(Object.isFrozen(array)).toBe(true);
     }
     expect(Object.isFrozen(watch.getItemById('movie')!.watchHistory)).toBe(true);
-    expect(Object.isFrozen(groups.getGroupById('ungrouped'))).toBe(true);
+    expect(Object.isFrozen(groups.groups()[0])).toBe(true);
     await watch.markCompleted('movie');
     expect(watch.items()[0].status).toBe('completed');
   });
