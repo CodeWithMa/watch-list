@@ -206,7 +206,7 @@ function changePosters(
     save();
     return;
   }
-  const existing = store.get(change.id);
+  const existing = store.get(change.id) as IDBRequest<unknown>;
   existing.onsuccess = () => {
     try {
       if (!existing.result)

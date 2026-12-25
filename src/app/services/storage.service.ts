@@ -364,7 +364,7 @@ export class StorageService {
     }
   }
 
-  private recover(raw: unknown): { data: StorageData; backup?: unknown } {
+  private recover(raw: unknown) {
     if (raw === undefined) return { data: createDefaultStorageData() };
     try {
       const normalized = normalizeStorageData(raw);
@@ -392,7 +392,7 @@ function cloneStorageData(data: DeepReadonly<StorageData>): StorageData {
 }
 
 function posterIds(data: DeepReadonly<StorageData>) {
-  return new Set(Object.values(data.items).flatMap((item) => item.posterId ?? []));
+  return new Set(Object.values(data.items).flatMap((item) => item.posterId || []));
 }
 
 function removedPosterIds(previous: DeepReadonly<StorageData>, updated: DeepReadonly<StorageData>) {

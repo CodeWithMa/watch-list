@@ -258,6 +258,45 @@ describe('StorageService', () => {
     }
   });
 
+  it('refuses a save already in progress when a newer tab upgrades the database', async () => {
+    const service = createStorageService();
+    await service.initialize();
+    const original = service.getData();
+    const connection = await TestBed.inject(WatchListDatabase).open();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const get = FakeIDBObjectStore.prototype.get;
+    vi.spyOn(FakeIDBObjectStore.prototype, 'get').mockImplementationOnce(function (
+      this: IDBObjectStore,
+      key,
+    ) {
+      connection.onversionchange?.(new Event('versionchange') as IDBVersionChangeEvent);
+      return get.call(this, key);
+    });
+
+    await expect(replaceCollection(service, withGroup(original, 'too-late'))).rejects.toThrow(
+      /reload/i,
+    );
+
+    const database = await openTestDatabase();
+    expect(await readRecord(database, 'watch-list-data')).toEqual(original);
+    database.close();
+  });
+
+  it('writes once when a deleted item has an empty poster id', async () => {
+    const service = createStorageService();
+    await service.initialize();
+    const data = dataWithMovie();
+    data.items.movie.posterId = '';
+    await replaceCollection(service, data);
+    const put = vi.spyOn(FakeIDBObjectStore.prototype, 'put');
+
+    await service.mutate((draft) => {
+      draft.items = {};
+    });
+
+    expect(put.mock.calls.filter(([, key]) => key === 'watch-list-revision')).toHaveLength(1);
+  });
+
   it('requires an updated app instead of session defaults when a newer database exists at startup', async () => {
     const future = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('watch-list', 4);
