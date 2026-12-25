@@ -102,3 +102,26 @@ describe('StatsComponent watch time', () => {
     ).toBeUndefined();
   });
 });
+
+describe('StatsComponent viewer type', () => {
+  function daysAgo(days: number) {
+    const date = new Date();
+    date.setDate(date.getDate() - days);
+    date.setHours(23, 0, 0, 0);
+    return { date: date.toISOString() };
+  }
+
+  it('shows the type found in the last 90 days', () => {
+    const recent = Array.from({ length: 20 }, (_, index) => daysAgo(index + 1));
+    const section = renderSection('Viewer Type', [createItem({ watchHistory: recent })]);
+
+    expect(section?.textContent).toContain('Nocturnal Loyalist');
+  });
+
+  it('leaves out what was watched more than 90 days ago', () => {
+    const old = Array.from({ length: 20 }, (_, index) => daysAgo(index + 91));
+    const section = renderSection('Viewer Type', [createItem({ watchHistory: old })]);
+
+    expect(section?.textContent).toContain('20 more episodes or movies');
+  });
+});

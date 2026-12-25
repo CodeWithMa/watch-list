@@ -3,19 +3,12 @@ import { WatchListService } from './watch-list.service';
 import { daysBetween, toLocalDateKey, toLocalDateKeyFromISO } from '../utils/date.utils';
 import { isEpisodicType } from '../domain/item.constants';
 import { mergeGenres } from '../domain/genres';
+import { startsSitting } from '../domain/sitting';
+import { VIEWER_TYPE_DAYS, findViewerType } from '../domain/viewer-type';
 import { ItemStatus, ReadonlyItem } from '../models/item.model';
 
 function emptyStatusCounts(): Record<ItemStatus, number> {
   return { 'not-started': 0, 'in-progress': 0, paused: 0, completed: 0, dropped: 0 };
-}
-
-const SITTING_GAP_MS = 6 * 60 * 60 * 1000;
-
-function startsSitting(history: ReadonlyItem['watchHistory'], index: number) {
-  return (
-    index === 0 ||
-    Date.parse(history[index].date) - Date.parse(history[index - 1].date) > SITTING_GAP_MS
-  );
 }
 
 function summarizeRecommendations(items: readonly ReadonlyItem[]) {
@@ -140,6 +133,13 @@ export class StatsService {
   recommendations = computed(() => summarizeRecommendations(this.items()));
 
   watchTime = computed(() => summarizeWatchTime(this.items()));
+
+  viewerType = computed(() => {
+    const now = new Date();
+    const start = new Date(now);
+    start.setDate(start.getDate() - VIEWER_TYPE_DAYS);
+    return findViewerType(this.items(), start, now);
+  });
 
   private uniqueWatchDates = computed(() => {
     const dates = new Set<string>();

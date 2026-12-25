@@ -4,10 +4,17 @@ import { RouterLink } from '@angular/router';
 import { StatsService } from '../../services/stats.service';
 import { StatsHeatmapComponent } from './stats-heatmap/stats-heatmap.component';
 import { StatsDailyActivityComponent } from './stats-daily-activity/stats-daily-activity.component';
+import { StatsViewerTypeComponent } from './stats-viewer-type/stats-viewer-type.component';
 
 @Component({
   selector: 'app-stats',
-  imports: [DecimalPipe, RouterLink, StatsHeatmapComponent, StatsDailyActivityComponent],
+  imports: [
+    DecimalPipe,
+    RouterLink,
+    StatsHeatmapComponent,
+    StatsDailyActivityComponent,
+    StatsViewerTypeComponent,
+  ],
   template: `
     <div>
       <h1 class="page-title mb-6">Stats</h1>
@@ -69,6 +76,11 @@ import { StatsDailyActivityComponent } from './stats-daily-activity/stats-daily-
                 </div>
               </div>
             </div>
+          </section>
+
+          <section>
+            <h2 class="section-title">Viewer Type</h2>
+            <app-stats-viewer-type [viewerType]="viewerType()" />
           </section>
 
           <section>
@@ -368,4 +380,5 @@ export class StatsComponent {
   longestStreak = this.statsService.longestStreak;
   recommendations = this.statsService.recommendations;
   watchTime = this.statsService.watchTime;
+  viewerType = this.statsService.viewerType;
 }
