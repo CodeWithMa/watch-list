@@ -11,7 +11,7 @@ export interface DetailChoice extends DetailCandidate {
 }
 
 export type DetailMatch =
-  | { kind: 'match'; candidate: DetailCandidate }
+  | { kind: 'match'; candidate: DetailCandidate; choices?: DetailChoice[] }
   | { kind: 'choose'; candidates: DetailChoice[] }
   | { kind: 'none' };
 
@@ -68,17 +68,21 @@ export function matchByPoster(
   candidates: DetailCandidate[],
   samePoster: DetailCandidate[],
 ): DetailMatch {
+  const choices = [
+    ...samePoster.map((candidate) => ({ ...candidate, samePoster: true })),
+    ...candidates.filter((candidate) => !samePoster.includes(candidate)),
+  ];
   const [candidate, ...ambiguous] = preferAnilist(onlyExact(item, samePoster));
-  if (candidate && !ambiguous.length && yearsAgree(savedYear(item), candidate.year)) {
-    return { kind: 'match', candidate };
-  }
-  return {
-    kind: 'choose',
-    candidates: [
-      ...samePoster.map((candidate) => ({ ...candidate, samePoster: true })),
-      ...candidates.filter((candidate) => !samePoster.includes(candidate)),
-    ],
-  };
+  return candidate && !ambiguous.length && releaseAgrees(item, candidate)
+    ? { kind: 'match', candidate, choices }
+    : { kind: 'choose', candidates: choices };
+}
+
+function releaseAgrees(item: MatchedItem, { startDate, year }: DetailCandidate) {
+  const start = premiereDate(item);
+  return start && startDate
+    ? startsWithinTolerance(start, startDate)
+    : yearsAgree(savedYear(item), year);
 }
 
 function onlyExact(item: MatchedItem, candidates: DetailCandidate[]) {

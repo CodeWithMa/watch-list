@@ -597,14 +597,26 @@ describe('DetailLookupService', () => {
       ]);
     });
 
-    it('does not save a poster match without runtime and genres', async () => {
+    it('asks when the result with the saved poster has no runtime and genres', async () => {
       await setupPosters([{ title: 'Monster' }]);
-      const [first, second] = await search(2, { duration: null, genres: [] });
-      first.flush(picture(SAVED));
-      second.flush(picture(OTHER));
+      lookup.start();
+      await answerAnilist(anilistRequests()[0], (title) => [
+        media(1, title, { coverImage: { large: coverUrl(1) } }),
+        media(2, title, { coverImage: { large: coverUrl(2) }, duration: null, genres: [] }),
+      ]);
+      const [first, second] = downloads();
+      first.flush(picture(OTHER));
+      second.flush(picture(SAVED));
       await flush();
       expect(detailsOf('i0')).toBeUndefined();
-      expect(lookup.withoutResult()).toHaveLength(1);
+      expect(lookup.withoutResult()).toEqual([]);
+      const [{ item, candidates }] = lookup.choices();
+      expect(candidates.map(({ id, samePoster }) => [id, samePoster])).toEqual([
+        [2, true],
+        [1, undefined],
+      ]);
+      await settle(lookup.choose(item, candidates[1]));
+      expect(detailsOf('i0')).toMatchObject({ id: 1, runtimeMinutes: 24 });
     });
 
     it('downloads nothing for a clear match', async () => {

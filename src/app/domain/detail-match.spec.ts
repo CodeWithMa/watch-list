@@ -236,11 +236,11 @@ describe('matchByPoster', () => {
   const marked = (candidate: DetailCandidate) => ({ ...candidate, samePoster: true });
 
   it('matches the only result of that name with the saved poster', () => {
-    expect(matchByPoster(saved('Monster'), all, [film])).toEqual({
+    expect(matchByPoster(saved('Monster'), all, [film])).toMatchObject({
       kind: 'match',
       candidate: film,
     });
-    expect(matchByPoster(saved('Monster'), all, [film, similar])).toEqual({
+    expect(matchByPoster(saved('Monster'), all, [film, similar])).toMatchObject({
       kind: 'match',
       candidate: film,
     });
@@ -255,9 +255,9 @@ describe('matchByPoster', () => {
 
   it('prefers AniList when the same anime on TMDB also has the saved poster', () => {
     const duplicate = tmdb('Monster', { year: 2004, isAnime: true });
-    expect(matchByPoster(saved('Monster'), [duplicate, series, film], [duplicate, series])).toEqual(
-      { kind: 'match', candidate: series },
-    );
+    expect(
+      matchByPoster(saved('Monster'), [duplicate, series, film], [duplicate, series]),
+    ).toMatchObject({ kind: 'match', candidate: series });
   });
 
   it('also compares the TMDB entry of an anime that the choice list leaves out', () => {
@@ -267,7 +267,7 @@ describe('matchByPoster', () => {
     const choices = match.kind === 'choose' ? match.candidates : [];
     expect(choices).toEqual(all);
     expect(posterCandidates(saved('Monster'), choices, found)).toEqual([...all, duplicate]);
-    expect(matchByPoster(saved('Monster'), choices, [duplicate])).toEqual({
+    expect(matchByPoster(saved('Monster'), choices, [duplicate])).toMatchObject({
       kind: 'match',
       candidate: duplicate,
     });
@@ -279,6 +279,18 @@ describe('matchByPoster', () => {
       candidates: [marked(film), series, similar],
     });
     expect(matchByPoster(saved('Monster', '2021-12-30'), all, [film]).kind).toBe('match');
+  });
+
+  it('compares full start dates when the result with the saved poster has one', () => {
+    const march = tmdb('Monster', { year: 2024, startDate: '2024-03-08' });
+    const october = tmdb('Monster', { year: 2024, startDate: '2024-10-15' });
+    const found = [march, october];
+    expect(matchByPoster(saved('Monster', '2024-03-01'), found, [october])).toEqual({
+      kind: 'choose',
+      candidates: [marked(october), march],
+    });
+    expect(matchByPoster(saved('Monster', '2024-10-13'), found, [october]).kind).toBe('match');
+    expect(matchByPoster(saved('Monster'), found, [october]).kind).toBe('match');
   });
 
   it('asks when the result with the saved poster contradicts the saved release year', () => {

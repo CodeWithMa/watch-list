@@ -198,11 +198,12 @@ export class DetailLookupService {
       switchMap((match): Observable<LookupResult['result']> =>
         match.kind === 'match'
           ? this.loadDetails(match.candidate).pipe(
-              map((details) =>
-                needsDetails({ details })
-                  ? { kind: 'none' as const }
-                  : { kind: 'found' as const, details },
-              ),
+              map((details) => {
+                if (!needsDetails({ details })) return { kind: 'found' as const, details };
+                return match.choices
+                  ? { kind: 'choose' as const, candidates: match.choices }
+                  : { kind: 'none' as const };
+              }),
             )
           : of(match),
       ),
