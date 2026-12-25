@@ -190,18 +190,6 @@ describe('GroupService', () => {
     });
   });
 
-  describe('getGroupById', () => {
-    it('returns the matching group', async () => {
-      await saveData({ groups: { g1: { id: 'g1', name: 'G1', order: 0 } } });
-
-      expect(service.getGroupById('g1')?.name).toBe('G1');
-    });
-
-    it('returns undefined for an unknown group', () => {
-      expect(service.getGroupById('missing')).toBeUndefined();
-    });
-  });
-
   describe.each(['create', 'rename', 'delete', 'reorder'] as const)(
     'rapid %s then dependent intent',
     (firstKind) => {

@@ -228,10 +228,6 @@ export class WatchListService {
     return this.storageService.getItems().find((item) => item.id === itemId);
   }
 
-  getAllWatchHistory() {
-    return this.history();
-  }
-
   private generateId(): string {
     return `item-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
   }

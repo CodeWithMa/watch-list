@@ -287,13 +287,16 @@ describe('ItemListComponent', () => {
     expect(window.localStorage.getItem('itemSortField')).toBe('title');
   });
 
-  it('setSortDirection updates signal and persists', () => {
-    setup({ watchItems: [] });
+  it('reverses and persists the sort direction when the toggle is clicked', () => {
+    setup({ watchItems: [], sortField: 'title', sortDirection: 'desc' });
     const fixture = TestBed.createComponent(ItemListComponent);
     fixture.detectChanges();
-    const instance = fixture.componentInstance;
-    instance.setSortDirection('asc');
-    expect(instance.sortDirection()).toBe('asc');
+    const toggle: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[aria-label^="Sort direction"]',
+    );
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-label')).toBe('Sort direction: Ascending');
     expect(window.localStorage.getItem('itemSortDirection')).toBe('asc');
   });
 

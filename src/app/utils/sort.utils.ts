@@ -5,7 +5,7 @@ export type SortField = 'title' | 'createdAt' | 'lastWatched' | 'status';
 export type SortDirection = 'asc' | 'desc';
 
 export const SORT_FIELDS: readonly SortField[] = ['title', 'createdAt', 'lastWatched', 'status'];
-export const SORT_DIRECTIONS: readonly SortDirection[] = ['asc', 'desc'];
+const SORT_DIRECTIONS: readonly SortDirection[] = ['asc', 'desc'];
 
 export const SORT_FIELD_LABELS: Record<SortField, string> = {
   title: 'Title',

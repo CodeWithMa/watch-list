@@ -137,7 +137,7 @@ describe('Settled item mutations', () => {
         command === 'delete' ? undefined : command === 'update' ? 'Updated' : 'Series',
       );
       expect(watch.items()).toHaveLength(command === 'add' ? 2 : command === 'delete' ? 0 : 1);
-      if (command === 'delete') expect(watch.getAllWatchHistory()).toEqual([]);
+      if (command === 'delete') expect(watch.history()).toEqual([]);
       await expectReload(storage);
     },
   );

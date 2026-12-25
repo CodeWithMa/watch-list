@@ -658,7 +658,7 @@ describe('WatchListService', () => {
       await service.deleteItem('i1');
 
       expect(service.items().map((i) => i.id)).toEqual(['kept']);
-      expect(service.getAllWatchHistory().map((entry) => entry.itemId)).toEqual(['kept']);
+      expect(service.history().map((entry) => entry.itemId)).toEqual(['kept']);
       const reloaded = TestBed.runInInjectionContext(() => new StorageService());
       await reloaded.initialize();
       expect(reloaded.getData()).toEqual(storageService.getData());
@@ -1041,7 +1041,7 @@ describe('WatchListService', () => {
     });
   });
 
-  describe('getAllWatchHistory', () => {
+  describe('history', () => {
     it('combines the history of all items sorted newest first', async () => {
       await saveData({
         items: {
@@ -1050,7 +1050,7 @@ describe('WatchListService', () => {
         },
       });
 
-      expect(service.getAllWatchHistory().map((entry) => entry.itemId)).toEqual(['newer', 'older']);
+      expect(service.history().map((entry) => entry.itemId)).toEqual(['newer', 'older']);
     });
   });
 

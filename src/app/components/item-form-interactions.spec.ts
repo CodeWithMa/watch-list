@@ -376,7 +376,7 @@ describe('Delete confirmation', () => {
 
       await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['/items']));
       expect(watch.getItemById('series')?.status).toBe('dropped');
-      expect(watch.getAllWatchHistory()).toHaveLength(watchCount);
+      expect(watch.history()).toHaveLength(watchCount);
       await expectReload(storage);
     },
   );
@@ -393,7 +393,7 @@ describe('Delete confirmation', () => {
 
       await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['/items']));
       expect(watch.items()).toEqual([]);
-      expect(watch.getAllWatchHistory()).toEqual([]);
+      expect(watch.history()).toEqual([]);
       await expectReload(storage);
     },
   );
