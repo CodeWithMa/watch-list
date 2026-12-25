@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ItemType, SeasonInfo } from '../models/item.model';
+import { ItemType } from '../models/item.model';
 import { ITEM_TYPES } from './item.constants';
 
 export const PositiveIntegerSchema = z.number().int().positive();
@@ -30,6 +30,17 @@ export function itemTypeSchema(types: Record<string, ItemType>) {
     .pipe(z.enum(ITEM_TYPES));
 }
 
-export function firstSeason(season: Omit<SeasonInfo, 'seasonNumber'>): SeasonInfo[] {
-  return season.totalEpisodes || season.firstEpisodeAirDate ? [{ seasonNumber: 1, ...season }] : [];
+export function singleSeasonDetails({
+  episodes,
+  airDate,
+  runtimeMinutes,
+  genres,
+}: {
+  episodes?: number;
+  airDate?: string;
+  runtimeMinutes?: number;
+  genres: string[];
+}) {
+  const season = { seasonNumber: 1, totalEpisodes: episodes, firstEpisodeAirDate: airDate };
+  return { seasons: episodes || airDate ? [season] : [], runtimeMinutes, genres };
 }

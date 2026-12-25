@@ -31,7 +31,7 @@ const ResultSchema = z.object({
   original_name: optional(TextSchema),
   first_air_date: optional(IsoDateSchema),
   overview: optional(z.string()),
-  poster_path: optional(z.string().transform((path) => getPosterUrl(path) ?? undefined)),
+  poster_path: optional(z.string()),
   adult: z.boolean().catch(false),
   original_language: optional(z.string()),
   genre_ids: z.array(z.unknown()).catch([]),
@@ -144,7 +144,7 @@ export class TmdbSuggestionService {
     params: Record<string, string | number | boolean>,
     parse: (response: unknown) => T,
     withoutCredential: T,
-  ): Observable<T> {
+  ) {
     const credential = this.settings.getCredential();
     if (!credential) return of(withoutCredential);
 
@@ -189,7 +189,7 @@ function toSuggestion(result: Result): Suggestion[] {
       type,
       year: date?.slice(0, 4),
       overview: result.overview,
-      posterUrl: result.poster_path,
+      posterUrl: getPosterUrl(result.poster_path) ?? undefined,
       isAdult: result.adult,
     },
   ];
@@ -207,7 +207,7 @@ function toCandidate(result: Result, endpoint: Endpoint): DetailCandidate[] {
       type,
       year: date ? Number(date.slice(0, 4)) : undefined,
       startDate: date,
-      posterUrl: result.poster_path,
+      posterUrl: getPosterUrl(result.poster_path) ?? undefined,
       isAdult: result.adult,
       isAnime:
         result.genre_ids.includes(ANIMATION_GENRE_ID) &&

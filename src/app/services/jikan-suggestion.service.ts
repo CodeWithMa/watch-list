@@ -5,12 +5,12 @@ import { z } from 'zod';
 import { ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import {
-  firstSeason,
   GenresSchema,
   itemTypeSchema,
   listOfValid,
   optional,
   PositiveIntegerSchema,
+  singleSeasonDetails,
   TextSchema,
 } from '../domain/provider-schema';
 import { SUGGESTION_PER_SOURCE_LIMIT } from '../domain/suggestion.constants';
@@ -22,9 +22,12 @@ const DetailsSchema = z.object({
   duration: optional(z.string().transform(toMinutes).pipe(PositiveIntegerSchema)),
   genres: GenresSchema,
   aired: optional(
-    z
-      .object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}/) })
-      .transform(({ from }) => from.slice(0, 10)),
+    z.object({
+      from: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}/)
+        .transform((from) => from.slice(0, 10)),
+    }),
   ),
 });
 
@@ -35,11 +38,9 @@ const AnimeSchema = DetailsSchema.extend({
   title_japanese: optional(TextSchema),
   type: itemTypeSchema({ TV: 'series', Movie: 'movie', OVA: 'ova', ONA: 'ona' }),
   images: optional(
-    z
-      .object({
-        jpg: z.object({ large_image_url: optional(TextSchema), image_url: optional(TextSchema) }),
-      })
-      .transform(({ jpg }) => jpg.large_image_url ?? jpg.image_url),
+    z.object({
+      jpg: z.object({ large_image_url: optional(TextSchema), image_url: optional(TextSchema) }),
+    }),
   ),
   synopsis: optional(z.string()),
   rating: optional(TextSchema),
@@ -77,14 +78,15 @@ export class JikanSuggestionService {
   getAnimeDetails(malId: number): Observable<ProviderDetails | null> {
     return this.http.get<unknown>(`${JIKAN_URL}/${malId}`).pipe(
       map((response) => {
-        const parsed = DetailsResponseSchema.safeParse(response);
-        if (!parsed.success) return null;
-        const { episodes, duration, genres, aired } = parsed.data.data;
-        return {
-          seasons: firstSeason({ totalEpisodes: episodes, firstEpisodeAirDate: aired }),
+        const { data: parsed } = DetailsResponseSchema.safeParse(response);
+        if (!parsed) return null;
+        const { episodes, duration, genres, aired } = parsed.data;
+        return singleSeasonDetails({
+          episodes,
+          airDate: aired?.from,
           runtimeMinutes: duration,
           genres,
-        };
+        });
       }),
     );
   }
@@ -102,9 +104,9 @@ export class JikanSuggestionService {
         source: 'jikan',
         title,
         type: anime.type,
-        year: anime.aired?.slice(0, 4),
+        year: anime.aired?.from.slice(0, 4),
         overview: anime.synopsis,
-        posterUrl: anime.images,
+        posterUrl: anime.images?.jpg.large_image_url ?? anime.images?.jpg.image_url,
         isAdult: anime.rating?.startsWith('Rx') ?? false,
       },
     ];

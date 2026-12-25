@@ -5,12 +5,12 @@ import { z } from 'zod';
 import { DetailCandidate, ProviderDetails, Suggestion } from '../models/suggestion.model';
 import { ProviderSettingsService } from './provider-settings.service';
 import {
-  firstSeason,
   GenresSchema,
   itemTypeSchema,
   listOfValid,
   optional,
   PositiveIntegerSchema,
+  singleSeasonDetails,
   TextSchema,
 } from '../domain/provider-schema';
 import { SUGGESTION_PER_SOURCE_LIMIT } from '../domain/suggestion.constants';
@@ -159,14 +159,15 @@ export class AnilistSuggestionService {
   getAnimeDetails(anilistId: number): Observable<ProviderDetails | null> {
     return this.request(ANILIST_DETAILS_QUERY, { id: anilistId }).pipe(
       map((response) => {
-        const parsed = DetailsResponseSchema.safeParse(response);
-        if (!parsed.success) return null;
-        const { episodes, duration, genres, startDate } = parsed.data.data.Media;
-        return {
-          seasons: firstSeason({ totalEpisodes: episodes, firstEpisodeAirDate: startDate?.date }),
+        const { data: parsed } = DetailsResponseSchema.safeParse(response);
+        if (!parsed) return null;
+        const { episodes, duration, genres, startDate } = parsed.data.Media;
+        return singleSeasonDetails({
+          episodes,
+          airDate: startDate?.date,
           runtimeMinutes: duration,
           genres,
-        };
+        });
       }),
     );
   }
