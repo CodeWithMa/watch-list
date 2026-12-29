@@ -61,6 +61,9 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
         </h3>
 
         <div class="mt-1 text-[12px] text-light-font-secondary dark:text-dark-font-secondary">
+          @if (item().watchHistory.length === 0) {
+            <span class="text-[0.9em]">Added </span>
+          }
           <app-time-ago [date]="lastWatchedDate()" />
         </div>
       </div>
