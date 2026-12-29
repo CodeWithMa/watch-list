@@ -1,7 +1,10 @@
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import { routes } from '../../app.routes';
 import { Item } from '../../models/item.model';
 import { Group } from '../../models/group.model';
 import { GroupService } from '../../services/group.service';
@@ -79,7 +82,7 @@ describe('ItemListComponent', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter(routes),
         {
           provide: WatchListService,
           useValue: {
@@ -358,5 +361,157 @@ describe('ItemListComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sortField()).toBe('createdAt');
     expect(fixture.componentInstance.sortDirection()).toBe('desc');
+  });
+
+  describe('filters in the URL', () => {
+    const watchItems = [
+      createItem({ id: 'a', title: 'Dark Moon', status: 'completed', groupId: 'g1' }),
+      createItem({ id: 'b', title: 'Darkness', status: 'completed', groupId: 'g1' }),
+      createItem({ id: 'c', title: 'Dark Sea', type: 'movie', status: 'completed', groupId: 'g1' }),
+      createItem({ id: 'd', title: 'Dark Sky', status: 'paused', groupId: 'g1' }),
+      createItem({ id: 'e', title: 'Dark Sun', status: 'completed' }),
+    ];
+    const allTitles = ['Dark Moon', 'Dark Sea', 'Dark Sky', 'Dark Sun', 'Darkness'];
+    const filteredUrl = '/items?status=completed&type=series&group=g1&q=dark%20';
+
+    async function open(url: string) {
+      setup({ watchItems, sortField: 'title', sortDirection: 'asc' });
+      const router = TestBed.inject(Router);
+      router.setUpLocationChangeListener();
+      const harness = await RouterTestingHarness.create(url);
+      const root = harness.fixture.nativeElement as HTMLElement;
+      const location = TestBed.inject(Location);
+      const settle = () => harness.fixture.whenStable();
+      const search = () => root.querySelector<HTMLInputElement>('input[type=text]')!;
+      const group = () => root.querySelector<HTMLSelectElement>('select:not([aria-label])')!;
+      await settle();
+      return {
+        router,
+        location,
+        settle,
+        search,
+        group,
+        titles: () =>
+          [...root.querySelectorAll('app-item-card h3')].map((title) => title.textContent?.trim()),
+        click(name: string) {
+          [...root.querySelectorAll('button')]
+            .find((button) => button.textContent?.trim() === name)!
+            .click();
+        },
+        type(text: string) {
+          search().value = text;
+          search().dispatchEvent(new Event('input'));
+        },
+        selectGroup(id: string) {
+          group().value = id;
+          group().dispatchEvent(new Event('change'));
+        },
+      };
+    }
+
+    it('restores every filter from the URL', async () => {
+      const page = await open(filteredUrl);
+
+      expect(page.titles()).toEqual(['Dark Moon']);
+      expect(page.search().value).toBe('dark ');
+      expect(page.group().value).toBe('g1');
+    });
+
+    it('updates the URL and the titles when filters change', async () => {
+      const page = await open('/items');
+      expect(page.titles()).toEqual(allTitles);
+
+      page.click('Completed');
+      await page.settle();
+      expect(page.location.path()).toBe('/items?status=completed');
+      expect(page.titles()).toEqual(['Dark Moon', 'Dark Sea', 'Dark Sun', 'Darkness']);
+
+      page.click('Series');
+      await page.settle();
+      page.selectGroup('g1');
+      await page.settle();
+      expect(page.titles()).toEqual(['Dark Moon', 'Darkness']);
+
+      page.type('dark ');
+      await page.settle();
+      expect(page.location.path()).toBe(filteredUrl);
+      expect(page.titles()).toEqual(['Dark Moon']);
+      expect(page.search().value).toBe('dark ');
+    });
+
+    it('leaves cleared filters out of the URL', async () => {
+      const page = await open('/items?status=completed&group=g1&q=moon');
+
+      page.type('');
+      await page.settle();
+      page.selectGroup('');
+      await page.settle();
+      page.click('All');
+      await page.settle();
+
+      expect(page.location.path()).toBe('/items');
+      expect(page.titles()).toEqual(allTitles);
+    });
+
+    it('keeps two changes made back to back', async () => {
+      const page = await open('/items');
+
+      page.click('Completed');
+      page.click('Movie');
+      await page.settle();
+
+      expect(page.location.path()).toBe('/items?status=completed&type=movie');
+      expect(page.titles()).toEqual(['Dark Sea']);
+    });
+
+    it('restores the filters when going back from a title', async () => {
+      const page = await open('/items');
+      page.click('Paused');
+      await page.settle();
+      page.type('sky');
+      await page.settle();
+
+      await page.router.navigateByUrl('/items/d');
+      await page.settle();
+      expect(page.titles()).toEqual([]);
+      page.location.back();
+
+      await vi.waitFor(() => expect(page.titles()).toEqual(['Dark Sky']));
+      expect(page.location.path()).toBe('/items?status=paused&q=sky');
+      expect(page.search().value).toBe('sky');
+    });
+
+    it('clears the filters when navigating to the page without params', async () => {
+      const page = await open(filteredUrl);
+
+      await page.router.navigateByUrl('/items');
+      await page.settle();
+
+      expect(page.titles()).toEqual(allTitles);
+      expect(page.search().value).toBe('');
+      expect(page.group().value).toBe('');
+    });
+
+    it('ignores unknown filter values in the URL', async () => {
+      const page = await open('/items?status=nope&type=nope&group=nope');
+
+      expect(page.titles()).toEqual(allTitles);
+      expect(page.group().value).toBe('');
+    });
+
+    it('goes back to the previous page after filter changes', async () => {
+      const page = await open('/groups');
+      await page.router.navigateByUrl('/items');
+      await page.settle();
+      page.click('Completed');
+      await page.settle();
+      page.type('moon');
+      await page.settle();
+      expect(page.location.path()).toBe('/items?status=completed&q=moon');
+
+      page.location.back();
+
+      await vi.waitFor(() => expect(page.router.url).toBe('/groups'));
+    });
   });
 });
