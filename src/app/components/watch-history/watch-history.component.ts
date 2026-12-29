@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ITEM_TYPE_LABELS } from '../../domain/item.constants';
 import { WatchListService } from '../../services/watch-list.service';
 import { groupHistoryEntries } from '../../utils/watch-history.utils';
 import { DiscussionLinkComponent } from '../discussion-link/discussion-link.component';
@@ -66,8 +67,8 @@ import { DiscussionLinkComponent } from '../discussion-link/discussion-link.comp
                   </a>
 
                   <span
-                    class="text-xs px-1.5 py-0.5 rounded-md capitalize bg-light-hover dark:bg-dark-hover text-light-font-secondary dark:text-dark-font-secondary shrink-0"
-                    >{{ entry.itemType }}</span
+                    class="text-xs px-1.5 py-0.5 rounded-md bg-light-hover dark:bg-dark-hover text-light-font-secondary dark:text-dark-font-secondary shrink-0"
+                    >{{ typeLabels[entry.itemType] }}</span
                   >
 
                   @if (entry.itemType !== 'movie') {
@@ -94,6 +95,7 @@ import { DiscussionLinkComponent } from '../discussion-link/discussion-link.comp
 export class WatchHistoryComponent {
   private watchListService = inject(WatchListService);
 
+  readonly typeLabels = ITEM_TYPE_LABELS;
   history = this.watchListService.history;
 
   calendarGroups = computed(() => groupHistoryEntries(this.history()));

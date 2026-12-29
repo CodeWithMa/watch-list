@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ITEM_TYPE_LABELS } from '../../domain/item.constants';
 import { StatsService } from '../../services/stats.service';
 import { yearLabel } from '../wrapped/year-label';
 import { StatsHeatmapComponent } from './stats-heatmap/stats-heatmap.component';
@@ -243,8 +244,8 @@ import { StatsViewerTypeComponent } from './stats-viewer-type/stats-viewer-type.
                       {{ item.title }}
                     </a>
                     <span
-                      class="text-xs px-1.5 py-0.5 rounded-md capitalize bg-light-hover dark:bg-dark-hover text-light-font-secondary dark:text-dark-font-secondary shrink-0"
-                      >{{ item.type }}</span
+                      class="text-xs px-1.5 py-0.5 rounded-md bg-light-hover dark:bg-dark-hover text-light-font-secondary dark:text-dark-font-secondary shrink-0"
+                      >{{ typeLabels[item.type] }}</span
                     >
                     <span
                       class="text-sm font-mono font-medium text-light-font dark:text-dark-font shrink-0"
@@ -370,6 +371,7 @@ import { StatsViewerTypeComponent } from './stats-viewer-type/stats-viewer-type.
 export class StatsComponent {
   private statsService = inject(StatsService);
 
+  readonly typeLabels = ITEM_TYPE_LABELS;
   items = this.statsService.items;
   history = this.statsService.history;
 

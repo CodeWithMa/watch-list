@@ -10,7 +10,7 @@ import { ItemStatus } from '../../models/item.model';
 import { TimeAgoComponent } from '../time-ago/time-ago.component';
 import { getMostRecentWatchDate } from '../../utils/progress.utils';
 import { getPlaceholderUrl } from '../../utils/tmdb-image.utils';
-import { isEpisodicType } from '../../domain/item.constants';
+import { isEpisodicType, ITEM_TYPE_LABELS } from '../../domain/item.constants';
 import { watchActionFailure } from '../watch-action-feedback';
 import { MutationFeedback } from '../mutation-feedback';
 import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recovery.component';
@@ -58,7 +58,7 @@ type QuickAction = 'watched' | 'in-progress' | 'paused' | 'dropped';
             <dl class="grid grid-cols-1 gap-4 flex-1 m-0 sm:grid-cols-2">
               <div>
                 <dt class="text-sm text-light-font-muted dark:text-dark-font-muted">Type</dt>
-                <dd class="m-0 capitalize">{{ currentItem.type }}</dd>
+                <dd class="m-0">{{ typeLabels[currentItem.type] }}</dd>
               </div>
               <div>
                 <dt class="text-sm text-light-font-muted dark:text-dark-font-muted">Status</dt>
@@ -219,6 +219,7 @@ export class ItemViewComponent {
     dropped: [{ label: 'Start', action: 'in-progress' }],
   };
 
+  readonly typeLabels = ITEM_TYPE_LABELS;
   readonly paramMap = toSignal(this.route.paramMap);
 
   readonly item = computed(() => {
