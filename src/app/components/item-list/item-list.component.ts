@@ -1,5 +1,6 @@
-import { Component, computed, signal, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { FormsModule } from '@angular/forms';
 import { WatchListService } from '../../services/watch-list.service';
@@ -87,7 +88,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
           </div>
           <select
             [ngModel]="groupFilter()"
-            (ngModelChange)="groupFilter.set($event)"
+            (ngModelChange)="groupFilter.set($event); saveFiltersToUrl()"
             class="form-control w-auto"
           >
             <option value="">All Groups</option>
@@ -99,7 +100,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
             type="text"
             placeholder="Search by name..."
             [ngModel]="searchFilter()"
-            (ngModelChange)="searchFilter.set($event)"
+            (ngModelChange)="searchFilter.set($event); saveFiltersToUrl()"
             class="form-control w-56"
           />
           <a [routerLink]="['/items/add']" class="btn btn-primary">Add Item</a>
@@ -110,7 +111,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
         <div class="chip-group flex flex-wrap gap-1.5">
           <button
             type="button"
-            (click)="statusFilter.set('all')"
+            (click)="statusFilter.set('all'); saveFiltersToUrl()"
             [class]="getFilterButtonClass('all')"
           >
             All
@@ -118,7 +119,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
           @for (status of itemStatuses; track status) {
             <button
               type="button"
-              (click)="statusFilter.set(status)"
+              (click)="statusFilter.set(status); saveFiltersToUrl()"
               [class]="getFilterButtonClass(status)"
             >
               {{ itemStatusLabels[status] }}
@@ -128,7 +129,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
         <div class="chip-group flex flex-wrap gap-1.5">
           <button
             type="button"
-            (click)="typeFilter.set('all')"
+            (click)="typeFilter.set('all'); saveFiltersToUrl()"
             [class]="getTypeFilterButtonClass('all')"
           >
             All
@@ -136,7 +137,7 @@ import { ProviderSettingsService } from '../../services/provider-settings.servic
           @for (type of itemTypes; track type) {
             <button
               type="button"
-              (click)="typeFilter.set(type)"
+              (click)="typeFilter.set(type); saveFiltersToUrl()"
               [class]="getTypeFilterButtonClass(type)"
             >
               {{ itemTypeLabels[type] }}
@@ -162,6 +163,9 @@ export class ItemListComponent {
   private groupService = inject(GroupService);
   private itemSortService = inject(ItemSortService);
   private providerSettings = inject(ProviderSettingsService);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
 
   readonly groups = this.groupService.groups;
   readonly itemStatuses = ITEM_STATUSES;
@@ -173,15 +177,40 @@ export class ItemListComponent {
   readonly sortFieldLabels = SORT_FIELD_LABELS;
   readonly sortDirectionLabels = SORT_DIRECTION_LABELS;
 
-  statusFilter = signal<FilterStatus>('all');
-  typeFilter = signal<FilterType>('all');
-  searchFilter = signal('');
-  groupFilter = signal('');
+  statusFilter = linkedSignal<FilterStatus>(() => {
+    const param = this.queryParams().get('status');
+    return ITEM_STATUSES.find((status) => status === param) ?? 'all';
+  });
+  typeFilter = linkedSignal<FilterType>(() => {
+    const param = this.queryParams().get('type');
+    return ITEM_TYPES.find((type) => type === param) ?? 'all';
+  });
+  searchFilter = linkedSignal(() => this.queryParams().get('q') ?? '');
+  groupFilter = linkedSignal(() => {
+    const param = this.queryParams().get('group');
+    return this.groups().find((group) => group.id === param)?.id ?? '';
+  });
 
   sortField = this.itemSortService.field;
   sortDirection = this.itemSortService.direction;
 
   allItems = this.watchListService.items;
+
+  saveFiltersToUrl(): void {
+    const status = this.statusFilter();
+    const type = this.typeFilter();
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        status: status === 'all' ? null : status,
+        type: type === 'all' ? null : type,
+        group: this.groupFilter() || null,
+        q: this.searchFilter() || null,
+      },
+      replaceUrl: true,
+      scroll: 'manual',
+    });
+  }
 
   getFilterButtonClass(status: FilterStatus): string {
     return statusButtonClass(this.statusFilter() === status, status);
