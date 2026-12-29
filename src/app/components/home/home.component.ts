@@ -5,7 +5,7 @@ import { RoundRobinService } from '../../services/round-robin.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { ItemCardComponent } from '../item-card/item-card.component';
 import { ReadonlyItem as Item, ItemStatus } from '../../models/item.model';
-import { isEpisodicType } from '../../domain/item.constants';
+import { isEpisodicType, ITEM_TYPE_LABELS } from '../../domain/item.constants';
 import { ProviderSettingsService } from '../../services/provider-settings.service';
 import { watchActionFailure } from '../watch-action-feedback';
 import { MutationFeedback } from '../mutation-feedback';
@@ -216,8 +216,8 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                     >{{ item.title }}</a
                   >
                   <span
-                    class="shrink-0 rounded-md bg-light-hover dark:bg-dark-hover px-1.5 py-0.5 text-xs capitalize text-light-font-secondary dark:text-dark-font-secondary"
-                    >{{ item.type }}</span
+                    class="shrink-0 rounded-md bg-light-hover dark:bg-dark-hover px-1.5 py-0.5 text-xs text-light-font-secondary dark:text-dark-font-secondary"
+                    >{{ typeLabels[item.type] }}</span
                   >
                 </div>
                 <div class="flex shrink-0 gap-2">
@@ -255,8 +255,8 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
                     >{{ item.title }}</a
                   >
                   <span
-                    class="shrink-0 rounded-md bg-light-hover dark:bg-dark-hover px-1.5 py-0.5 text-xs capitalize text-light-font-secondary dark:text-dark-font-secondary"
-                    >{{ item.type }}</span
+                    class="shrink-0 rounded-md bg-light-hover dark:bg-dark-hover px-1.5 py-0.5 text-xs text-light-font-secondary dark:text-dark-font-secondary"
+                    >{{ typeLabels[item.type] }}</span
                   >
                 </div>
                 <div class="flex shrink-0 gap-2">
@@ -303,6 +303,7 @@ export class HomeComponent {
         .find((entry) => !visibleIds || visibleIds.has(entry.itemId)) ?? null
     );
   });
+  readonly typeLabels = ITEM_TYPE_LABELS;
   readonly actions = new MutationFeedback(watchActionFailure);
   private readonly notices = inject(WatchActionNoticeService);
 
