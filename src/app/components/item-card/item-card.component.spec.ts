@@ -133,4 +133,28 @@ describe('ItemCardComponent', () => {
     expect(fixture.componentInstance.progressPercent()).toBe(0);
     expect(fixture.componentInstance.lastWatchedDate()).toBe('2026-04-01T10:00:00.000Z');
   });
+
+  it.each([
+    { watched: 'never watched', watchHistory: [], label: 'Added 2 months ago' },
+    {
+      watched: 'watched',
+      watchHistory: [{ date: '2026-06-12T12:00:00.000Z' }],
+      label: '3 days ago',
+    },
+  ])('shows "$label" on a $watched title', ({ watchHistory, label }) => {
+    vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z'), toFake: ['Date'] });
+    try {
+      const fixture = TestBed.createComponent(ItemCardComponent);
+      fixture.componentRef.setInput(
+        'item',
+        createItem({ watchHistory, createdAt: '2026-04-15T12:00:00.000Z' }),
+      );
+      fixture.detectChanges();
+
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('h3')!;
+      expect(heading.nextElementSibling!.textContent.trim()).toBe(label);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
