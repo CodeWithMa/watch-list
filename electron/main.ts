@@ -28,8 +28,8 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  win.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
+  win.webContents.session.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(permission === 'persistent-storage');
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
