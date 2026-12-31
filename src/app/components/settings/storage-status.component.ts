@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject } from '@angular/core';
 import { PersistentStorageService } from '../../services/persistent-storage.service';
+import { StorageService } from '../../services/storage.service';
 
 const BYTES_PER_MB = 1_000_000;
 
@@ -20,16 +21,21 @@ const BYTES_PER_MB = 1_000_000;
         }
       </p>
       <p class="mt-1.5 mb-0">
-        @switch (protection()) {
-          @case ('protected') {
-            Your data is protected from automatic deletion when disk space runs low.
-          }
-          @case ('not-protected') {
-            Your data is not protected from automatic deletion when disk space runs low.
-          }
-          @case ('unknown') {
-            It is not known whether your data is protected from automatic deletion when disk space
-            runs low.
+        @if (inMemorySession()) {
+          Your changes are only kept in memory and will be lost on reload. Export them before you
+          reload.
+        } @else {
+          @switch (protection()) {
+            @case ('protected') {
+              Your data is protected from automatic deletion when disk space runs low.
+            }
+            @case ('not-protected') {
+              Your data is not protected from automatic deletion when disk space runs low.
+            }
+            @case ('unknown') {
+              It is not known whether your data is protected from automatic deletion when disk space
+              runs low.
+            }
           }
         }
       </p>
@@ -42,6 +48,7 @@ const BYTES_PER_MB = 1_000_000;
 })
 export class StorageStatusComponent implements OnInit {
   private readonly persistentStorage = inject(PersistentStorageService);
+  readonly inMemorySession = inject(StorageService).getInMemorySessionSignal();
   readonly protection = this.persistentStorage.protection;
   readonly megabytes = computed(() => {
     const usage = this.persistentStorage.usage();

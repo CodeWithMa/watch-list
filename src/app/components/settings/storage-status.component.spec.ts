@@ -18,7 +18,10 @@ describe('storage status in Data Management', () => {
     await TestBed.inject(StorageService).initialize();
   });
 
-  afterEach(removeBrowserStorage);
+  afterEach(() => {
+    removeBrowserStorage();
+    vi.restoreAllMocks();
+  });
 
   function openDataManagement() {
     const fixture = TestBed.createComponent(DataManagementComponent);
@@ -71,6 +74,23 @@ describe('storage status in Data Management', () => {
     await fixture.whenStable();
 
     await expectText(PROTECTION_UNKNOWN, USAGE_UNKNOWN, 'does not replace an export');
+  });
+
+  it('says that changes are only in memory instead of protected when storage cannot be opened', async () => {
+    stubBrowserStorage({
+      persisted: async () => true,
+      estimate: async () => ({ usage: 12_300_000 }),
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(indexedDB, 'open').mockImplementationOnce(() => {
+      throw new Error('Unavailable');
+    });
+    TestBed.resetTestingModule();
+    await TestBed.inject(StorageService).initialize();
+    const { fixture, expectText } = openDataManagement();
+
+    await expectText('uses about 12 MB', 'only kept in memory and will be lost on reload');
+    expect(fixture.nativeElement.textContent).not.toContain(PROTECTED);
   });
 
   it('updates once the request started by a save is granted', async () => {
