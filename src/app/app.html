@@ -12,7 +12,10 @@
         <a
           [routerLink]="link.path"
           routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: link.path === '/' }"
+          [routerLinkActiveOptions]="{
+            paths: link.path === '/' ? 'exact' : 'subset',
+            queryParams: 'subset',
+          }"
           class="h-7 px-2.5 flex items-center rounded-md text-[13px] no-underline text-light-font-secondary dark:text-dark-font-secondary transition-colors duration-150 hover:text-light-font dark:hover:text-dark-font [&.active]:bg-light-hover dark:[&.active]:bg-dark-hover [&.active]:text-light-font dark:[&.active]:text-dark-font"
           >{{ link.label }}</a
         >
