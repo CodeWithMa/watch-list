@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { GroupService } from '../../services/group.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { createSuggestionProviders } from '../../services/suggestion-search.test-utils';
+import { ImageStorageService } from '../../services/image-storage.service';
 import { ProviderSettingsService } from '../../services/provider-settings.service';
 import { Item, SuggestionSource } from '../../models/item.model';
 import { ProviderDetails, Suggestion } from '../../models/suggestion.model';
@@ -707,6 +708,102 @@ describe('AddItemComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('opens with the title, start checkbox and submit button outside a closed Details section', async () => {
+    const fixture = TestBed.createComponent(AddItemComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const details = root.querySelector('details')!;
+
+    expect(details.open).toBe(false);
+    for (const selector of ['#title', '[name="startImmediately"]', 'button[type="submit"]']) {
+      const element = root.querySelector(selector);
+      expect(element).not.toBeNull();
+      expect(details.contains(element)).toBe(false);
+    }
+    for (const selector of [
+      'app-poster-picker',
+      '#type',
+      '#groupId',
+      '#isAdult',
+      '#season',
+      '#episode',
+      'app-season-editor',
+    ]) {
+      expect(details.querySelector(selector)).not.toBeNull();
+    }
+  });
+
+  it('adds a title by hand with a field edited in Details', async () => {
+    const fixture = TestBed.createComponent(AddItemComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const details = root.querySelector('details')!;
+    const toggled = new Promise((resolve) =>
+      details.addEventListener('toggle', resolve, { once: true }),
+    );
+    root.querySelector('summary')!.click();
+    await toggled;
+
+    const title = root.querySelector<HTMLInputElement>('#title')!;
+    title.value = 'My film';
+    title.dispatchEvent(new Event('input'));
+    const type = root.querySelector<HTMLSelectElement>('#type')!;
+    type.value = 'movie';
+    type.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(details.open).toBe(true);
+    root.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(WatchListService).addItem).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: 'My film', type: 'movie' }),
+    );
+  });
+
+  it('opens Details when the poster of a picked result cannot be saved', async () => {
+    vi.spyOn(TestBed.inject(ImageStorageService), 'storeUrl').mockRejectedValue(
+      new Error('Poster download failed.'),
+    );
+    suggestionSearchService.search.mockReturnValue(
+      of([
+        createSuggestion({
+          id: 11,
+          title: 'Star Wars',
+          type: 'movie',
+          posterUrl: 'https://example.com/poster.jpg',
+        }),
+      ]),
+    );
+    const fixture = TestBed.createComponent(AddItemComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const details = root.querySelector('details')!;
+    const title = root.querySelector<HTMLInputElement>('#title')!;
+    title.value = 'Star';
+    title.dispatchEvent(new Event('input'));
+    const result = await vi.waitFor(() => {
+      fixture.detectChanges();
+      const button = [...root.querySelectorAll('button')].find((button) =>
+        button.textContent?.includes('Star Wars'),
+      );
+      expect(button).toBeDefined();
+      return button!;
+    });
+    expect(details.open).toBe(false);
+
+    result.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(details.open).toBe(true);
+    expect(details.textContent).toContain('Poster download failed.');
+    expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
   });
 
   describe('saved details', () => {

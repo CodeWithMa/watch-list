@@ -53,6 +53,7 @@ interface SelectedSuggestion {
         [error]="mutation.error()"
         [showStartImmediately]="true"
         [showStatusPicker]="false"
+        [detailsCollapsible]="true"
         [duplicateTitleHint]="duplicateTitleHint()"
         [suggestions]="suggestions()"
         [suggestionsLoading]="suggestionsLoading()"

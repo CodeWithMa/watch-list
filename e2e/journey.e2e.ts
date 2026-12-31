@@ -17,6 +17,7 @@ test('add a series, watch an episode, and delete the series', async ({ page }) =
 
   await page.getByRole('link', { name: 'Add Item' }).click();
   await page.getByLabel('Title *').fill(title);
+  await page.getByText('Details', { exact: true }).click();
   await page.getByRole('button', { name: 'Add Season' }).click();
   await page.getByLabel('Episodes', { exact: true }).fill('3');
   await page.getByRole('button', { name: 'Add Item' }).click();
