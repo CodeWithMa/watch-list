@@ -12,6 +12,7 @@ import { deleteUnavailablePosterIds } from '../domain/poster-references';
 import { imagesInvalidated } from './image-invalidation';
 import { WatchListDatabase, DatabaseAccessError } from './watch-list-database.service';
 import { CollectionConflictError, CollectionStore, PosterChange } from './collection-store.service';
+import { PersistentStorageService } from './persistent-storage.service';
 
 type Persistence = 'unopened' | 'persistent' | 'session-only';
 
@@ -26,6 +27,7 @@ export interface MutationResult<T> {
 export class StorageService {
   private readonly databaseOwner = inject(WatchListDatabase);
   private readonly store = inject(CollectionStore);
+  private readonly persistentStorage = inject(PersistentStorageService);
   private readonly initializationError = signal<DatabaseAccessError | null>(null);
   private readonly databaseError = computed(
     () => this.databaseOwner.getAccessErrorSignal()() ?? this.initializationError(),
@@ -145,6 +147,7 @@ export class StorageService {
       } as const;
     });
     const result = await mutation;
+    if (result.durability === 'persistent') void this.persistentStorage.requestOnce();
     if (unusedPosters.length && !this.inMemorySession()) {
       await this.cleanupPosters(unusedPosters).catch((error: unknown) =>
         console.error('Failed to remove unused poster:', error),

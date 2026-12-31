@@ -5,11 +5,13 @@ import { UnsupportedSchemaVersionError } from '../../domain/storage-schema';
 import { ImportExportService, ImportReport } from '../../services/import-export.service';
 import { StorageService } from '../../services/storage.service';
 import { CollectionConflictError } from '../../services/collection-store.service';
+import { PersistentStorageService } from '../../services/persistent-storage.service';
 import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recovery.component';
+import { StorageStatusComponent } from './storage-status.component';
 
 @Component({
   selector: 'app-data-management',
-  imports: [DatePipe, FilePickerFocusDirective, ConflictRecoveryComponent],
+  imports: [DatePipe, FilePickerFocusDirective, ConflictRecoveryComponent, StorageStatusComponent],
   template: `
     <h2 class="settings-heading">Data Management</h2>
     <div class="settings-card">
@@ -30,6 +32,7 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
           Export Data
         </button>
       </div>
+      <app-storage-status class="block" />
       <div class="px-4 py-3">
         <div class="flex items-center justify-between gap-6">
           <p class="m-0 text-sm text-light-font-secondary dark:text-dark-font-secondary">
@@ -121,6 +124,7 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
 })
 export class DataManagementComponent implements OnInit, OnDestroy {
   private readonly importExport = inject(ImportExportService);
+  private readonly persistentStorage = inject(PersistentStorageService);
   readonly refreshing = inject(StorageService).getRefreshingSignal();
   private errorTimeout: ReturnType<typeof setTimeout> | undefined;
   private successTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -212,6 +216,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     try {
       const report = await this.importExport.importData(file);
       this.setSuccess(describeImportResult(report));
+      void this.persistentStorage.refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to import data';
       retainFile = error instanceof CollectionConflictError;

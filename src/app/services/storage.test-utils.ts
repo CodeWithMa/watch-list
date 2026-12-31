@@ -5,6 +5,7 @@ import { CollectionStore } from './collection-store.service';
 import { DiscussionSettingsService } from './discussion-settings.service';
 import { ImageStorageService } from './image-storage.service';
 import { ImportExportService } from './import-export.service';
+import { PersistentStorageService } from './persistent-storage.service';
 import { ProviderSettingsService } from './provider-settings.service';
 import { StorageService } from './storage.service';
 import { WatchListDatabase } from './watch-list-database.service';
@@ -16,6 +17,7 @@ export function openTab() {
       StorageService,
       WatchListDatabase,
       CollectionStore,
+      PersistentStorageService,
       ImageStorageService,
       WatchListService,
       ImportExportService,
@@ -34,4 +36,12 @@ export function replaceCollection(storage: StorageService, data: StorageData) {
 
 export function groupsOf(storage: StorageService) {
   return Object.values(storage.getData().groups).sort((a, b) => a.order - b.order);
+}
+
+export function stubBrowserStorage(storage: Partial<StorageManager>) {
+  Object.defineProperty(navigator, 'storage', { configurable: true, value: storage });
+}
+
+export function removeBrowserStorage() {
+  Reflect.deleteProperty(navigator, 'storage');
 }
