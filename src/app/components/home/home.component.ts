@@ -1,11 +1,12 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { RoundRobinService } from '../../services/round-robin.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { ItemCardComponent } from '../item-card/item-card.component';
 import { ReadonlyItem as Item, ItemStatus } from '../../models/item.model';
-import { isEpisodicType, ITEM_TYPE_LABELS } from '../../domain/item.constants';
+import { isEpisodicType } from '../../domain/item.constants';
 import { ProviderSettingsService } from '../../services/provider-settings.service';
 import { watchActionFailure } from '../watch-action-feedback';
 import { MutationFeedback } from '../mutation-feedback';
@@ -13,6 +14,7 @@ import { ConflictRecoveryComponent } from '../conflict-recovery/conflict-recover
 import { deferralReturnDate } from '../../domain/availability-deferral';
 import { DiscussionSettingsService } from '../../services/discussion-settings.service';
 import { DiscussionLinkComponent } from '../discussion-link/discussion-link.component';
+import { TitleListComponent } from './title-list/title-list.component';
 import { WatchActionNoticeService } from '../watch-action-notice/watch-action-notice.service';
 
 @Component({
@@ -20,9 +22,9 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
   imports: [
     ItemCardComponent,
     CommonModule,
-    RouterLink,
     ConflictRecoveryComponent,
     DiscussionLinkComponent,
+    TitleListComponent,
   ],
   template: `
     <div>
@@ -201,83 +203,28 @@ import { WatchActionNoticeService } from '../watch-action-notice/watch-action-no
         </div>
       </div>
 
-      <div class="border-t border-light-border dark:border-dark-border pt-6 mt-6">
-        <h2 class="section-title">Backlog</h2>
-        @if (backlogItems().length > 0) {
-          <div class="card overflow-hidden">
-            @for (item of backlogItems(); track item.id) {
-              <div
-                class="flex flex-col gap-3 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-light-border dark:border-dark-border last:border-b-0"
-              >
-                <div class="min-w-0 flex items-center gap-3">
-                  <a
-                    [routerLink]="['/items', item.id]"
-                    class="truncate no-underline text-sm font-medium text-light-font dark:text-dark-font hover:text-accent-primary"
-                    >{{ item.title }}</a
-                  >
-                  <span
-                    class="shrink-0 rounded-md bg-light-hover dark:bg-dark-hover px-1.5 py-0.5 text-xs text-light-font-secondary dark:text-dark-font-secondary"
-                    >{{ typeLabels[item.type] }}</span
-                  >
-                </div>
-                <div class="flex shrink-0 gap-2">
-                  <button (click)="start(item.id)" [disabled]="actions.busy()" class="btn btn-sm">
-                    Add to currently watching
-                  </button>
-                  <button (click)="drop(item.id)" [disabled]="actions.busy()" class="btn btn-sm">
-                    Drop
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
-        } @else {
-          <p
-            class="card p-6 text-center text-sm text-light-font-secondary dark:text-dark-font-secondary"
-          >
-            No items in backlog
-          </p>
-        }
-      </div>
-
-      <div class="border-t border-light-border dark:border-dark-border pt-6 mt-6">
-        <h2 class="section-title">Paused</h2>
-        @if (pausedItems().length > 0) {
-          <div class="card overflow-hidden">
-            @for (item of pausedItems(); track item.id) {
-              <div
-                class="flex flex-col gap-3 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-light-border dark:border-dark-border last:border-b-0"
-              >
-                <div class="min-w-0 flex items-center gap-3">
-                  <a
-                    [routerLink]="['/items', item.id]"
-                    class="truncate no-underline text-sm font-medium text-light-font dark:text-dark-font hover:text-accent-primary"
-                    >{{ item.title }}</a
-                  >
-                  <span
-                    class="shrink-0 rounded-md bg-light-hover dark:bg-dark-hover px-1.5 py-0.5 text-xs text-light-font-secondary dark:text-dark-font-secondary"
-                    >{{ typeLabels[item.type] }}</span
-                  >
-                </div>
-                <div class="flex shrink-0 gap-2">
-                  <button (click)="start(item.id)" [disabled]="actions.busy()" class="btn btn-sm">
-                    Resume
-                  </button>
-                  <button (click)="drop(item.id)" [disabled]="actions.busy()" class="btn btn-sm">
-                    Drop
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
-        } @else {
-          <p
-            class="card p-6 text-center text-sm text-light-font-secondary dark:text-dark-font-secondary"
-          >
-            No items paused
-          </p>
-        }
-      </div>
+      <app-title-list
+        heading="Backlog"
+        emptyText="No items in backlog"
+        startLabel="Start"
+        [items]="backlogItems()"
+        [disabled]="actions.busy()"
+        [expanded]="backlogExpanded()"
+        (expandedChange)="backlogExpanded.set($event); saveExpansionToUrl()"
+        (startTitle)="start($event)"
+        (dropTitle)="drop($event)"
+      />
+      <app-title-list
+        heading="Paused"
+        emptyText="No items paused"
+        startLabel="Resume"
+        [items]="pausedItems()"
+        [disabled]="actions.busy()"
+        [expanded]="pausedExpanded()"
+        (expandedChange)="pausedExpanded.set($event); saveExpansionToUrl()"
+        (startTitle)="start($event)"
+        (dropTitle)="drop($event)"
+      />
     </div>
   `,
 })
@@ -286,6 +233,9 @@ export class HomeComponent {
   private watchListService = inject(WatchListService);
   private providerSettings = inject(ProviderSettingsService);
   private discussionSettings = inject(DiscussionSettingsService);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
   readonly lastWatched = computed(() => {
     if (!this.discussionSettings.settings().enabled) return null;
     const hideAdult = this.providerSettings.settings().adultDisplayMode === 'hide';
@@ -303,7 +253,6 @@ export class HomeComponent {
         .find((entry) => !visibleIds || visibleIds.has(entry.itemId)) ?? null
     );
   });
-  readonly typeLabels = ITEM_TYPE_LABELS;
   readonly actions = new MutationFeedback(watchActionFailure);
   private readonly notices = inject(WatchActionNoticeService);
 
@@ -355,6 +304,9 @@ export class HomeComponent {
 
   pausedItems = computed(() => this.visibleNewestFirst('paused'));
 
+  protected backlogExpanded = linkedSignal(() => this.queryParams().get('backlog') === 'all');
+  protected pausedExpanded = linkedSignal(() => this.queryParams().get('paused') === 'all');
+
   protected hasSeries = computed(() =>
     this.watchListService.items().some((item) => isEpisodicType(item.type)),
   );
@@ -390,6 +342,18 @@ export class HomeComponent {
       () => this.watchListService.changeStatus(itemId, 'dropped'),
       'Could not drop the item.',
     );
+  }
+
+  protected saveExpansionToUrl() {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        backlog: this.backlogExpanded() ? 'all' : null,
+        paused: this.pausedExpanded() ? 'all' : null,
+      },
+      replaceUrl: true,
+      scroll: 'manual',
+    });
   }
 
   private visibleNewestFirst(status: ItemStatus) {

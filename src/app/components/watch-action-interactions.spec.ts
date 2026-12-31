@@ -84,11 +84,7 @@ describe('Settled watch interactions', () => {
       { label: 'Mark Watched', status: 'in-progress', expectedStatus: 'in-progress' },
       { label: 'Pause', status: 'in-progress', expectedStatus: 'paused' },
       { label: 'Drop', status: 'in-progress', expectedStatus: 'dropped' },
-      {
-        label: component === HomeComponent ? 'Add to currently watching' : 'Start',
-        status: 'not-started',
-        expectedStatus: 'in-progress',
-      },
+      { label: 'Start', status: 'not-started', expectedStatus: 'in-progress' },
       { label: 'Drop', status: 'not-started', expectedStatus: 'dropped' },
       { label: 'Resume', status: 'paused', expectedStatus: 'in-progress' },
       { label: 'Drop', status: 'paused', expectedStatus: 'dropped' },
@@ -193,7 +189,13 @@ async function setup({
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'series' })) } },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          paramMap: of(convertToParamMap({ id: 'series' })),
+          queryParamMap: of(convertToParamMap({})),
+        },
+      },
     ],
   });
   const storage = TestBed.inject(StorageService);

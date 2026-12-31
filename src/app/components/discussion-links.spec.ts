@@ -29,7 +29,10 @@ describe('Discussion links across screens', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(convertToParamMap({ id: 'series' })) },
+          useValue: {
+            paramMap: of(convertToParamMap({ id: 'series' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
         },
       ],
     });

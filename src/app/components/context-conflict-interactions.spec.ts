@@ -85,7 +85,10 @@ describe('Conflict recovery interactions', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(convertToParamMap({ id: 'series' })) },
+          useValue: {
+            paramMap: of(convertToParamMap({ id: 'series' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
         },
         ...createSuggestionProviders().providers,
       ],
@@ -153,7 +156,10 @@ describe('Conflict recovery interactions', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(convertToParamMap({ id: 'series' })) },
+          useValue: {
+            paramMap: of(convertToParamMap({ id: 'series' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
         },
         ...createSuggestionProviders().providers,
       ],
@@ -215,7 +221,10 @@ describe('Conflict recovery interactions', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(convertToParamMap({ id: 'series' })) },
+          useValue: {
+            paramMap: of(convertToParamMap({ id: 'series' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
         },
       ],
     });

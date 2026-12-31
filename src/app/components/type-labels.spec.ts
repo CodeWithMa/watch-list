@@ -20,7 +20,10 @@ describe('Type labels across screens', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(convertToParamMap({ id: 'item' })) },
+          useValue: {
+            paramMap: of(convertToParamMap({ id: 'item' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
         },
       ],
     });
