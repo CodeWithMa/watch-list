@@ -23,6 +23,7 @@ try {
   const isPackaged = await app.evaluate((electronMain) => electronMain.app.isPackaged);
   const url = mainWindow.url();
   const hasPreloadApi = await mainWindow.evaluate(() => 'electronAPI' in globalThis);
+  const isStoragePersistent = await mainWindow.evaluate(() => navigator.storage.persist());
 
   for (const error of await mainWindow.pageErrors()) problems.push(`page error: ${error.message}`);
   for (const message of await mainWindow.consoleMessages()) {
@@ -31,6 +32,7 @@ try {
   if (!isPackaged) problems.push('app.isPackaged is false');
   if (!url.startsWith('file:')) problems.push(`window loaded ${url} instead of a file: URL`);
   if (!hasPreloadApi) problems.push('preload did not expose window.electronAPI');
+  if (!isStoragePersistent) problems.push('navigator.storage.persist() was refused');
 
   if (problems.length > 0) {
     throw new Error(`Electron smoke test failed:\n${problems.join('\n')}`);
