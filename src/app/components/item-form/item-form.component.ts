@@ -5,6 +5,7 @@ import {
   afterNextRender,
   computed,
   effect,
+  inject,
   input,
   linkedSignal,
   output,
@@ -28,6 +29,7 @@ import {
   ITEM_TYPE_LABELS,
   isEpisodicType,
 } from '../../domain/item.constants';
+import { ProviderSettingsService } from '../../services/provider-settings.service';
 import { SeasonEditorComponent } from '../season-editor/season-editor.component';
 import { PosterPickerComponent } from '../poster-picker/poster-picker.component';
 import { statusButtonClass } from '../../utils/status.utils';
@@ -92,124 +94,54 @@ export interface ItemFormAutofillPatch {
                   <button
                     type="button"
                     (click)="selectSuggestion(suggestion)"
-                    class="w-full text-left px-3 py-2 border-0 border-b border-light-border dark:border-dark-border last:border-b-0 bg-transparent hover:bg-light-hover dark:hover:bg-dark-hover cursor-pointer"
+                    class="flex w-full items-start gap-3 text-left px-3 py-2 border-0 border-b border-light-border dark:border-dark-border last:border-b-0 bg-transparent hover:bg-light-hover dark:hover:bg-dark-hover cursor-pointer"
                   >
-                    <span class="block text-light-font dark:text-dark-font font-medium">
-                      {{ suggestion.title }}
-                      @if (suggestion.year) {
-                        <span class="text-light-font-muted dark:text-dark-font-muted font-normal"
-                          >({{ suggestion.year }})</span
+                    @if (suggestion.posterUrl) {
+                      <span class="w-10 shrink-0 overflow-hidden rounded">
+                        <img
+                          [src]="suggestion.posterUrl"
+                          alt=""
+                          loading="lazy"
+                          class="block w-10 aspect-[2/3] object-cover"
+                          [style.filter]="
+                            suggestion.isAdult && blursAdultPosters() ? 'blur(12px)' : null
+                          "
+                        />
+                      </span>
+                    }
+                    <span class="min-w-0 flex-1">
+                      <span class="block text-light-font dark:text-dark-font font-medium">
+                        {{ suggestion.title }}
+                        @if (suggestion.year) {
+                          <span class="text-light-font-muted dark:text-dark-font-muted font-normal"
+                            >({{ suggestion.year }})</span
+                          >
+                        }
+                      </span>
+                      <span
+                        class="block text-sm text-light-font-secondary dark:text-dark-font-secondary"
+                        >{{ itemTypeLabels[suggestion.type] }} ·
+                        {{
+                          suggestion.source === 'jikan'
+                            ? 'Jikan'
+                            : suggestion.source === 'anilist'
+                              ? 'AniList'
+                              : 'TMDB'
+                        }}</span
+                      >
+                      @if (suggestion.overview) {
+                        <span
+                          class="text-sm text-light-font-muted dark:text-dark-font-muted mt-1 line-clamp-2"
+                          >{{ suggestion.overview }}</span
                         >
                       }
                     </span>
-                    <span
-                      class="block text-sm text-light-font-secondary dark:text-dark-font-secondary"
-                      >{{ itemTypeLabels[suggestion.type] }} ·
-                      {{
-                        suggestion.source === 'jikan'
-                          ? 'Jikan'
-                          : suggestion.source === 'anilist'
-                            ? 'AniList'
-                            : 'TMDB'
-                      }}</span
-                    >
-                    @if (suggestion.overview) {
-                      <span
-                        class="block text-sm text-light-font-muted dark:text-dark-font-muted mt-1 line-clamp-2"
-                        >{{ suggestion.overview }}</span
-                      >
-                    }
                   </button>
                 }
               }
             </div>
           }
         </div>
-
-        <div class="mb-4">
-          <span class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
-            >Poster</span
-          >
-          <app-poster-picker
-            [posterId]="formValue().posterId"
-            [searchSeed]="formValue().title"
-            (posterIdChange)="updatePosterId($event)"
-            (loadingChange)="posterLoading.set($event)"
-            #posterPicker
-          />
-        </div>
-
-        <div class="mb-4">
-          <label
-            for="type"
-            class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
-            >Type *</label
-          >
-          <select
-            id="type"
-            [ngModel]="formValue().type"
-            (ngModelChange)="setType($event)"
-            name="type"
-            class="form-control"
-          >
-            @for (itemType of itemTypes; track itemType) {
-              <option [value]="itemType">{{ itemTypeLabels[itemType] }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="mb-4">
-          <label
-            for="groupId"
-            class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
-            >Group *</label
-          >
-          <select
-            id="groupId"
-            [ngModel]="formValue().groupId"
-            (ngModelChange)="updateGroupId($event)"
-            name="groupId"
-            required
-            class="form-control"
-          >
-            @for (group of groups(); track group.id) {
-              <option [value]="group.id">{{ group.name }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="mb-4">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              id="isAdult"
-              [ngModel]="formValue().isAdult"
-              (ngModelChange)="updateIsAdult($event)"
-              name="isAdult"
-              class="w-4 h-4 accent-accent-primary"
-            />
-            <span class="text-light-font dark:text-dark-font">Adult content</span>
-          </label>
-        </div>
-
-        @if (showStatusPicker()) {
-          <div class="mb-4">
-            <span class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
-              >Status:</span
-            >
-            <div class="chip-group flex flex-wrap gap-2">
-              @for (status of itemStatuses; track status) {
-                <button
-                  type="button"
-                  (click)="updateStatus(status)"
-                  [class]="statusButtonClass(status)"
-                >
-                  {{ itemStatusLabels[status] }}
-                </button>
-              }
-            </div>
-          </div>
-        }
 
         @if (showStartImmediately()) {
           <div class="mb-4">
@@ -226,51 +158,152 @@ export interface ItemFormAutofillPatch {
           </div>
         }
 
-        @if (isEpisodic(formValue().type)) {
-          <div class="border-t border-light-border dark:border-dark-border pt-4 mt-4">
-            <div class="mb-4">
-              <label
-                for="season"
-                class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
-                >Season</label
-              >
-              <input
-                type="number"
-                id="season"
-                [ngModel]="formValue().season"
-                (ngModelChange)="updateSeason($event)"
-                name="season"
-                min="1"
-                class="form-control"
-              />
+        @if (detailsCollapsible()) {
+          <details #details [open]="detailsOpen()" (toggle)="detailsOpen.set(details.open)">
+            <summary class="cursor-pointer text-sm font-medium text-light-font dark:text-dark-font">
+              Details
+            </summary>
+            <div class="mt-4">
+              <ng-container [ngTemplateOutlet]="detailFields" />
             </div>
-            <div class="mb-4">
-              <label
-                for="episode"
-                class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
-                >Episode</label
-              >
-              <input
-                type="number"
-                id="episode"
-                [ngModel]="formValue().episode"
-                (ngModelChange)="updateEpisode($event)"
-                name="episode"
-                min="1"
-                class="form-control"
-              />
-            </div>
-            <app-season-editor
-              [seasons]="formValue().seasons"
-              (seasonsChange)="updateSeasons($event)"
-            />
-            @if (hasInvalidProgress()) {
-              <div role="alert" class="text-accent-danger text-sm mt-2">
-                Season and episode values must be positive whole numbers within the supported range.
-              </div>
-            }
-          </div>
+          </details>
+        } @else {
+          <ng-container [ngTemplateOutlet]="detailFields" />
         }
+
+        <ng-template #detailFields>
+          <div class="mb-4">
+            <span class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
+              >Poster</span
+            >
+            <app-poster-picker
+              [posterId]="formValue().posterId"
+              [searchSeed]="formValue().title"
+              (posterIdChange)="updatePosterId($event)"
+              (loadingChange)="posterLoading.set($event)"
+              #posterPicker
+            />
+          </div>
+
+          <div class="mb-4">
+            <label
+              for="type"
+              class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
+              >Type *</label
+            >
+            <select
+              id="type"
+              [ngModel]="formValue().type"
+              (ngModelChange)="setType($event)"
+              name="type"
+              class="form-control"
+            >
+              @for (itemType of itemTypes; track itemType) {
+                <option [value]="itemType">{{ itemTypeLabels[itemType] }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="mb-4">
+            <label
+              for="groupId"
+              class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
+              >Group *</label
+            >
+            <select
+              id="groupId"
+              [ngModel]="formValue().groupId"
+              (ngModelChange)="updateGroupId($event)"
+              name="groupId"
+              required
+              class="form-control"
+            >
+              @for (group of groups(); track group.id) {
+                <option [value]="group.id">{{ group.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="mb-4">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                id="isAdult"
+                [ngModel]="formValue().isAdult"
+                (ngModelChange)="updateIsAdult($event)"
+                name="isAdult"
+                class="w-4 h-4 accent-accent-primary"
+              />
+              <span class="text-light-font dark:text-dark-font">Adult content</span>
+            </label>
+          </div>
+
+          @if (showStatusPicker()) {
+            <div class="mb-4">
+              <span class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
+                >Status:</span
+              >
+              <div class="chip-group flex flex-wrap gap-2">
+                @for (status of itemStatuses; track status) {
+                  <button
+                    type="button"
+                    (click)="updateStatus(status)"
+                    [class]="statusButtonClass(status)"
+                  >
+                    {{ itemStatusLabels[status] }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          @if (isEpisodic(formValue().type)) {
+            <div class="border-t border-light-border dark:border-dark-border pt-4 mt-4">
+              <div class="mb-4">
+                <label
+                  for="season"
+                  class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
+                  >Season</label
+                >
+                <input
+                  type="number"
+                  id="season"
+                  [ngModel]="formValue().season"
+                  (ngModelChange)="updateSeason($event)"
+                  name="season"
+                  min="1"
+                  class="form-control"
+                />
+              </div>
+              <div class="mb-4">
+                <label
+                  for="episode"
+                  class="block mb-1.5 text-sm font-medium text-light-font dark:text-dark-font"
+                  >Episode</label
+                >
+                <input
+                  type="number"
+                  id="episode"
+                  [ngModel]="formValue().episode"
+                  (ngModelChange)="updateEpisode($event)"
+                  name="episode"
+                  min="1"
+                  class="form-control"
+                />
+              </div>
+              <app-season-editor
+                [seasons]="formValue().seasons"
+                (seasonsChange)="updateSeasons($event)"
+              />
+              @if (hasInvalidProgress()) {
+                <div role="alert" class="text-accent-danger text-sm mt-2">
+                  Season and episode values must be positive whole numbers within the supported
+                  range.
+                </div>
+              }
+            </div>
+          }
+        </ng-template>
 
         @if (showDirtyState() && isDirty()) {
           <div
@@ -290,12 +323,21 @@ export interface ItemFormAutofillPatch {
           <button type="button" (click)="handleCancel()" class="btn">
             {{ cancelLabel() }}
           </button>
+          @if (detailsCollapsible() && !detailsOpen() && posterLoading()) {
+            <div
+              role="status"
+              class="self-center text-sm text-light-font-secondary dark:text-dark-font-secondary"
+            >
+              Saving poster...
+            </div>
+          }
         </div>
       </fieldset>
     </form>
   `,
 })
 export class ItemFormComponent {
+  private readonly providerSettings = inject(ProviderSettingsService);
   private readonly posterPicker = viewChild<PosterPickerComponent>('posterPicker');
   private readonly titleInput = viewChild.required<ElementRef<HTMLInputElement>>('titleInput');
 
@@ -309,6 +351,7 @@ export class ItemFormComponent {
   readonly showStartImmediately = input(false);
   readonly showStatusPicker = input(true);
   readonly showDirtyState = input(false);
+  readonly detailsCollapsible = input(false);
   readonly resetOnCancel = input(false);
   readonly disableSubmitWhenPristine = input(false);
   readonly duplicateTitleHint = input('');
@@ -353,6 +396,11 @@ export class ItemFormComponent {
     return numbers.some((number) => !Number.isSafeInteger(number) || number < 1);
   });
 
+  readonly detailsOpen = linkedSignal<boolean, boolean>({
+    source: () => this.hasInvalidProgress() || !!this.posterPicker()?.posterError(),
+    computation: (hasError, previous) => hasError || (previous?.value ?? false),
+  });
+
   readonly isSubmitDisabled = computed(() => {
     if (
       this.busy() ||
@@ -365,6 +413,10 @@ export class ItemFormComponent {
 
     return this.disableSubmitWhenPristine() && !this.isDirty();
   });
+
+  readonly blursAdultPosters = computed(
+    () => this.providerSettings.settings().adultDisplayMode !== 'show',
+  );
 
   readonly showSuggestions = computed(
     () => this.suggestionsLoading() || !!this.suggestionsError() || this.suggestions().length > 0,
