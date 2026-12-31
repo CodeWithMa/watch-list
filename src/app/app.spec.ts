@@ -116,6 +116,26 @@ describe('App update notification', () => {
   });
 });
 
+describe('App navigation', () => {
+  it.each([
+    ['/', ['Home']],
+    ['/?backlog=all', ['Home']],
+    ['/items', ['Items']],
+    ['/items/add', ['Items']],
+    ['/items?status=paused', ['Items']],
+  ])('marks the current page in the top bar at %s', async (url, expected) => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: '**', children: [] }])],
+    });
+    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl(url);
+    await fixture.whenStable();
+    const active = (fixture.nativeElement as HTMLElement).querySelectorAll('nav a.active');
+
+    expect([...active].map((link) => link.textContent)).toEqual(expected);
+  });
+});
+
 describe('App storage warning', () => {
   afterEach(() => vi.restoreAllMocks());
 
